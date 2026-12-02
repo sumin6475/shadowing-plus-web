@@ -13,7 +13,6 @@ import {
   HomeIcon,
   InboxIcon,
   LibraryIcon,
-  MicIcon,
   SearchIcon,
   StarIcon,
 } from "./Icons";
@@ -38,9 +37,6 @@ export interface SidebarProps {
   onReorderFolders?: (next: Folder[]) => Promise<void> | void;
 }
 
-// Keep the Island route/components. Flip this to true to restore the nav item.
-const SHOW_LANGUAGE_ISLAND = false;
-
 export default function Sidebar({
   active,
   onSelect,
@@ -57,7 +53,6 @@ export default function Sidebar({
   const pathname = usePathname();
   const onBookmarksRoute = pathname?.startsWith("/bookmarks");
   const onPhrasesRoute = pathname?.startsWith("/phrases");
-  const onIslandRoute = pathname?.startsWith("/app/island");
   const onFocusRoute = pathname?.startsWith("/focus");
 
   const [menuFor, setMenuFor] = useState<string | null>(null);
@@ -104,7 +99,7 @@ export default function Sidebar({
     }
   }
 
-  const libraryRoute = onBookmarksRoute || onPhrasesRoute || onIslandRoute || onFocusRoute;
+  const libraryRoute = onBookmarksRoute || onPhrasesRoute || onFocusRoute;
   const isHomeActive = active.kind === "home" && !libraryRoute;
   const isAllActive = active.kind === "all" && !libraryRoute;
   const isRecentActive = active.kind === "recent" && !libraryRoute;
@@ -176,15 +171,6 @@ export default function Sidebar({
           <span className="nav-icon"><StarIcon /></span>
           <span className="nav-label">Weak points</span>
         </Link>
-        {SHOW_LANGUAGE_ISLAND && (
-          <Link
-            href="/app/island"
-            className={"nav-item" + (onIslandRoute ? " active" : "")}
-          >
-            <span className="nav-icon"><MicIcon /></span>
-            <span className="nav-label">Language Island</span>
-          </Link>
-        )}
       </nav>
 
       <nav className="nav-section" aria-label="Folders">
