@@ -27,19 +27,13 @@ export async function POST(
       stage = body.stage;
     } else if (job.current_stage && STAGE_SEQUENCE.includes(job.current_stage)) {
       stage = job.current_stage;
-    } else if (job.ingestion_mode === "youtube_asr") {
-      // A completed worker upload can be resumed from transcription. If the
-      // worker never uploaded audio, stage 2 returns a clear, retryable error.
-      stage = "transcribe";
     } else {
       stage = "extract";
     }
   } catch {
     stage = job.current_stage && STAGE_SEQUENCE.includes(job.current_stage)
       ? job.current_stage
-      : job.ingestion_mode === "youtube_asr"
-        ? "transcribe"
-        : "extract";
+      : "extract";
   }
 
   try {

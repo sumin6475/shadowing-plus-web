@@ -3,7 +3,7 @@
  *
  * Since the R2-privacy change, `videos.audio_url` holds a bare R2 key, not a
  * public URL — it can't be fed to an <audio> element directly. This asks the
- * server to sign it (or pass through an external YouTube ref). Used by the
+ * server to sign it (or pass through an external URL). Used by the
  * bookmarks and practice players, which play audio without the full clip page.
  *
  * Returns null if the video isn't found or the request fails, so callers can

@@ -3,11 +3,9 @@ import { getSessionUserId } from "@/lib/supabase-server";
 import { supabaseAdmin } from "@/lib/supabase-admin";
 import { PHRASE_SELECT_COLUMNS, savePhrase, saveManualPhrase } from "@/lib/phrases";
 
-// Authenticated web-player Phrase Bank route. This is the in-app twin of the
-// founder-only extension route (api/extension/phrases): both persist an
-// identical `phrase_items` row through the shared helpers in lib/phrases.ts and
-// differ only in how the caller is authenticated. Here the caller is the
-// signed-in browser session (cookie), not an extension bearer token.
+// Authenticated web-player Phrase Bank route. Rows are written through the
+// shared helpers in lib/phrases.ts; the caller is the signed-in browser
+// session (cookie).
 //
 // The service key bypasses RLS, so `getSessionUserId` + every helper scoping by
 // this `userId` is the actual ownership boundary.

@@ -27,7 +27,7 @@ export const TRANSLATION_LANGUAGE = "Korean" as const;
 
 // ---------------- Per-clip language pair (migration 011) ----------------
 // Translation options are the single source of truth for Settings → Language
-// and upload/YouTube routes. Audio is always English (`AUDIO_LANGUAGE`); the
+// and the upload route. Audio is always English (`AUDIO_LANGUAGE`); the
 // source-option list below only names codes that may already exist on older
 // jobs. Codes are ISO 639-3.
 

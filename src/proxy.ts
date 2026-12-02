@@ -13,8 +13,8 @@ import { createServerClient } from "@supabase/ssr";
 //     security boundary — real enforcement is RLS + per-route user_id checks
 //     (the proxy doc explicitly warns proxy alone is insufficient).
 
-// Routes that require a session. `/` stays public because its Server Component
-// chooses between the public landing and authenticated app home.
+// Routes that require a session. `/` checks the session in its own Server
+// Component and sends signed-out visitors to /login.
 const PROTECTED_PREFIXES = [
   "/app",
   "/bookmarks",

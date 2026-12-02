@@ -11,8 +11,8 @@ export const dynamic = "force-dynamic";
  * Since the R2-privacy change, `videos.audio_url` / `video_url` hold a bare R2
  * object KEY (not a world-readable public URL). This route signs those keys
  * into short-lived download URLs so media is never publicly reachable. External
- * references (YouTube `youtube://…` and any `http(s)://…`) are passed through
- * unchanged — they are public by nature and can't be signed.
+ * references (anything with a URL scheme, such as `https://…`) are passed
+ * through unchanged — they can't be signed.
  *
  * NOTE (Phase 1): once auth lands, this route must also verify the caller's
  * session owns `videoId` before signing. Today it is service-key + unscoped,
@@ -20,11 +20,7 @@ export const dynamic = "force-dynamic";
  */
 function isExternal(ref: string | null): boolean {
   if (!ref) return false;
-  return (
-    ref.startsWith("http://") ||
-    ref.startsWith("https://") ||
-    ref.startsWith("youtube://")
-  );
+  return /^[a-z][a-z0-9+.-]*:\/\//i.test(ref);
 }
 
 // Sign for 12h (not the 1h default): these URLs are preloaded when a list

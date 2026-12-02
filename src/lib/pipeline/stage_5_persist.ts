@@ -21,17 +21,11 @@ export async function stage5Persist(jobId: string): Promise<string> {
     jobKey(jobId, "segments_translated.json"),
   );
 
-  const isYoutube = job.source_key.startsWith("youtube://");
-  const ytVideoId = isYoutube ? job.source_key.replace("youtube://", "") : "";
-
   // Privacy: R2-backed media is stored as a bare object KEY, not a permanent
   // public URL. The player resolves keys → short-lived signed URLs at read time
-  // (see /api/media/[videoId]), so uploads are never world-readable. YouTube
-  // sources stay as external URLs (public by nature) and are passed through.
-  const audioUrl = isYoutube ? job.source_key : audioKeyFor(job);
-  const videoUrl = isYoutube
-    ? `https://www.youtube.com/watch?v=${ytVideoId}`
-    : (job.media_type === "video" ? job.source_key : null);
+  // (see /api/media/[videoId]), so uploads are never world-readable.
+  const audioUrl = audioKeyFor(job);
+  const videoUrl = job.media_type === "video" ? job.source_key : null;
 
   const db = supabaseAdmin();
 

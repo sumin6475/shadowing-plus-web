@@ -1,15 +1,8 @@
 import type { Video } from "./types";
 
-export type ClipKind = "youtube" | "audio" | "video";
+export type ClipKind = "audio" | "video";
 
-type ClipLike = Pick<Video, "media_type" | "audio_url">;
-
-export function isYoutubeClip(video: Pick<Video, "audio_url">): boolean {
-  return video.audio_url?.startsWith("youtube://") ?? false;
-}
-
-/** Library label for a clip: youtube imports override media_type=video. */
-export function clipKind(video: ClipLike): ClipKind {
-  if (isYoutubeClip(video)) return "youtube";
+/** Library label for a clip. */
+export function clipKind(video: Pick<Video, "media_type">): ClipKind {
   return video.media_type;
 }

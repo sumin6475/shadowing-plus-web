@@ -33,16 +33,11 @@ export function maxClipMinutes(): number {
     : DEFAULT_MAX_CLIP_MINUTES;
 }
 
-// Owners are exempt from the cap. Prefer a dedicated `NEXT_PUBLIC_OWNER_IDS`
-// list; fall back to the existing YouTube-import allowlist so the owner is
-// already covered without setting a second env. Unset ⇒ nobody is exempt (the
-// cap applies to everyone, the safe default). Ids aren't secret, so NEXT_PUBLIC
+// Owners are exempt from the cap, listed in `NEXT_PUBLIC_OWNER_IDS`. Unset ⇒
+// nobody is exempt (the cap applies to everyone, the safe default). Ids aren't secret, so NEXT_PUBLIC
 // is fine and lets the client hide the "add clip" affordance too if it wants.
 function ownerIds(): Set<string> {
-  const raw =
-    process.env.NEXT_PUBLIC_OWNER_IDS ??
-    process.env.NEXT_PUBLIC_YOUTUBE_IMPORT_ALLOWLIST ??
-    "";
+  const raw = process.env.NEXT_PUBLIC_OWNER_IDS ?? "";
   return new Set(
     raw
       .split(",")

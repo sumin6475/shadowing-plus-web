@@ -4,17 +4,11 @@ import { getSessionUserId } from "@/lib/supabase-server";
 import { headSize } from "@/lib/r2";
 
 // audio_url / video_url now hold a bare R2 object key (post R2-privacy change),
-// except for external refs (YouTube), which we skip since they have no R2
-// footprint. A bare key is anything without an URL scheme.
+// except for external refs, which we skip since they have no R2 footprint.
+// A bare key is anything without a URL scheme.
 function r2KeyOrNull(ref: string | null): string | null {
   if (!ref) return null;
-  if (
-    ref.startsWith("http://") ||
-    ref.startsWith("https://") ||
-    ref.startsWith("youtube://")
-  ) {
-    return null;
-  }
+  if (/^[a-z][a-z0-9+.-]*:\/\//i.test(ref)) return null;
   return ref;
 }
 

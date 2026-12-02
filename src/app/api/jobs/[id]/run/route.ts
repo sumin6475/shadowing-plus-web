@@ -20,8 +20,7 @@ export async function POST(
     if (!job || job.user_id !== userId) {
       return NextResponse.json({ ok: false, error: "Job not found" }, { status: 404 });
     }
-    const isYoutube = job.source_key?.startsWith("youtube://");
-    await runPipeline(id, isYoutube ? "translate" : "extract");
+    await runPipeline(id, "extract");
     return NextResponse.json({ ok: true });
   } catch (err) {
     const msg = err instanceof Error ? err.message : String(err);

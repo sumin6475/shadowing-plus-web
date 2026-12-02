@@ -13,7 +13,6 @@ import { useSearchParams } from "next/navigation";
 import { supabase } from "@/lib/supabase";
 import type { LoopMode, PracticeStatus, Video, Segment } from "@/lib/types";
 import AudioPlayer, { type AudioPlayerHandle } from "@/components/AudioPlayer";
-import YoutubePlayer from "@/components/YoutubePlayer";
 import ClipHeader from "@/components/clip/ClipHeader";
 import ClipPlayer from "@/components/clip/ClipPlayer";
 import FocusLine from "@/components/clip/FocusLine";
@@ -189,7 +188,7 @@ export default function PlayerPage({
         if (videoRes.data) {
           setVideo(videoRes.data);
           // Resolve the stored R2 keys into short-lived signed URLs for
-          // playback. External refs (YouTube) pass through unchanged.
+          // playback. External refs pass through unchanged.
           try {
             const mediaRes = await fetch(`/api/media/${videoId}`, {
               signal: controller.signal,
@@ -354,8 +353,8 @@ export default function PlayerPage({
     playerRef.current?.setPlaybackRate(SPEEDS[speedIdx]);
   }, [speedIdx]);
 
-  // Reliably move the player to `target`. The audio/video and YouTube players
-  // both defer/queue a seek until they're ready, but a single call can still be
+  // Reliably move the player to `target`. The audio/video player defers or
+  // queues a seek until they're ready, but a single call can still be
   // dropped (Strict Mode remount, late media load), so retry until the position
   // actually lands — reading it back from the player — then stop and run
   // `onLanded`. Stopping on success means we never yank the user back once they
@@ -770,13 +769,10 @@ export default function PlayerPage({
 
   // Media Session: lock-screen / notification transport controls + metadata.
   // This is what keeps uploaded audio/video playing in the background on mobile
-  // (Android especially) and surfaces controls on the lock screen. YouTube clips
-  // play inside an iframe that owns its own media session AND blocks background
-  // playback, so we skip wiring it for them.
+  // (Android especially) and surfaces controls on the lock screen.
   useEffect(() => {
     if (typeof navigator === "undefined" || !("mediaSession" in navigator)) return;
     if (!video) return;
-    if (video.audio_url?.startsWith("youtube://")) return;
 
     const ms = navigator.mediaSession;
     ms.metadata = new MediaMetadata({
@@ -944,9 +940,7 @@ export default function PlayerPage({
   }
 
   const currentSegment = segments[currentIndex] ?? null;
-  const isYoutube = video.audio_url?.startsWith("youtube://") ?? false;
-  const youtubeVideoId = isYoutube ? video.audio_url.replace("youtube://", "") : null;
-  const isVideo = (video.media_type === "video" && !!video.video_url) || isYoutube;
+  const isVideo = video.media_type === "video" && !!video.video_url;
   const showVideoFrame = isVideo && !hideVideo;
   const practiceStatus: PracticeStatus = video.practice_status || "none";
   const targetLang = video.target_lang?.trim() || "Korean";
@@ -968,13 +962,11 @@ export default function PlayerPage({
   return (
     <>
       <div className="clip-page">
-        {/* YouTube has no separate audio track — the iframe must stay mounted,
-            so audio-only "Hide video" isn't supported for YouTube clips. */}
         <ClipHeader
           title={video.title}
           folderName={folderName}
           showVideo={!hideVideo}
-          canHideVideo={isVideo && !isYoutube}
+          canHideVideo={isVideo}
           onToggleVideo={() => setHideVideo((v) => !v)}
           showFocus={!hideFocus}
           onToggleFocus={() => setHideFocus((v) => !v)}
@@ -1053,34 +1045,17 @@ export default function PlayerPage({
 
         {/* AudioPlayer mounts the <audio> element for audio-only or wires to
             the <video> via externalMediaRef. Chrome hidden — ClipPlayer owns the UI. */}
-        {isYoutube ? (
-          // Hidden pool: the YoutubePlayer hoists its (absolutely-positioned)
-          // container into the active slot via appendChild. Keeping its home
-          // here display:none means it can never overlay the page if hoisting
-          // hasn't happened yet (mirrors the hoisted <video> pool below).
-          <div style={{ display: "none" }} aria-hidden>
-            <YoutubePlayer
-              ref={playerRef}
-              videoId={youtubeVideoId!}
-              onTimeUpdate={handleTimeUpdate}
-              onPlayingChange={setPlaying}
-              onEnded={handleEnded}
-              videoSlotRef={isMobile ? mobileVideoSlotRef : desktopVideoSlotRef}
-            />
-          </div>
-        ) : (
-          <AudioPlayer
-            ref={playerRef}
-            src={media?.audioUrl ?? undefined}
-            duration={video.duration ?? 0}
-            onTimeUpdate={handleTimeUpdate}
-            externalMediaRef={showVideoFrame ? videoRef : undefined}
-            abRepeat={abRepeat}
-            onPlayingChange={setPlaying}
-            onEnded={handleEnded}
-            hideChrome
-          />
-        )}
+        <AudioPlayer
+          ref={playerRef}
+          src={media?.audioUrl ?? undefined}
+          duration={video.duration ?? 0}
+          onTimeUpdate={handleTimeUpdate}
+          externalMediaRef={showVideoFrame ? videoRef : undefined}
+          abRepeat={abRepeat}
+          onPlayingChange={setPlaying}
+          onEnded={handleEnded}
+          hideChrome
+        />
       </div>
 
       <MobileClip
@@ -1143,7 +1118,7 @@ export default function PlayerPage({
 
       {/* Hoisted <video>: lives in a hidden pool until the useLayoutEffect
           above moves it into the active shell's slot via appendChild. */}
-      {showVideoFrame && !isYoutube && (
+      {showVideoFrame && (
         <div style={{ display: "none" }} aria-hidden>
           <video
             ref={videoRef}

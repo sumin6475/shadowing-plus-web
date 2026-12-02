@@ -13,8 +13,8 @@ import "./mobile.css";
 const inter = Inter({
   subsets: ["latin"],
   variable: "--font-sans",
-  // Landing hero uses Black (900); in-app still reads Pretendard via
-  // --font-pretendard. Explicit weights so 800/900 are not dropped.
+  // In-app text reads Pretendard via --font-pretendard. Explicit weights so
+  // 800/900 are not dropped.
   weight: ["400", "500", "600", "700", "800", "900"],
 });
 
@@ -56,31 +56,11 @@ const siteUrl =
 export const metadata: Metadata = {
   metadataBase: new URL(siteUrl),
   title: {
-    default: "Myne · Turn saved English into spoken English",
-    template: "%s · Myne",
+    default: "Shadowing Plus",
+    template: "%s · Shadowing Plus",
   },
   description:
-    "A personal speaking studio for B1–C1 learners. Save useful English, connect it to your Topics, practise through one-minute self-talk, and fix one thing before retrying.",
-  keywords: [
-    "English speaking practice",
-    "active English vocabulary",
-    "English self-talk",
-    "B1 C1 speaking practice",
-    "mirror practice",
-  ],
-  openGraph: {
-    type: "website",
-    title: "Turn the English you save into English you actually speak.",
-    description: "Save a phrase, connect it to your life, speak for one minute, fix one thing, then retry.",
-    siteName: "Myne",
-    images: [{ url: "/og.png", width: 1536, height: 804, alt: "Myne speaking practice app preview" }],
-  },
-  twitter: {
-    card: "summary_large_image",
-    title: "Turn the English you save into English you actually speak.",
-    description: "Save a phrase, connect it to your life, speak for one minute, fix one thing, then retry.",
-    images: ["/og.png"],
-  },
+    "Turn a video or audio clip into a sentence-by-sentence shadowing drill, with a translation in your language.",
   icons: {
     icon: [
       { url: "/icons/icon-192.png", sizes: "192x192", type: "image/png" },
@@ -91,7 +71,7 @@ export const metadata: Metadata = {
   appleWebApp: {
     capable: true,
     statusBarStyle: "default",
-    title: "Myne",
+    title: "Shadowing Plus",
   },
 };
 

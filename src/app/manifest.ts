@@ -2,9 +2,9 @@ import type { MetadataRoute } from "next";
 
 export default function manifest(): MetadataRoute.Manifest {
   return {
-    name: "Myne",
-    short_name: "Myne",
-    description: "Build and practise the English you need for real life.",
+    name: "Shadowing Plus",
+    short_name: "Shadowing+",
+    description: "Shadow English clips one sentence at a time.",
     // Installed PWA opens straight into the app. Logged-out users are bounced
     // to /login by the proxy; scope stays "/" so all app routes are controlled.
     start_url: "/",
