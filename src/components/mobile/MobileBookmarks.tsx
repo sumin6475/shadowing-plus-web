@@ -1,28 +1,16 @@
 "use client";
 
-import { useRouter } from "next/navigation";
 import Link from "next/link";
 import type { Video } from "@/lib/types";
 import type { BookmarkItemData } from "@/components/bookmarks/BookmarkItem";
 import MobileTabBar from "./MobileTabBar";
-import {
-  BackIcon,
-  DotsIcon,
-  NoteIcon,
-  PauseIcon,
-  PlayIcon,
-  PracticeIcon,
-  SortIcon,
-  TrashIcon,
-} from "./Icons";
+import { NoteIcon, PauseIcon, PlayIcon, PracticeIcon, TrashIcon } from "./Icons";
 
 export interface MobileBookmarkGroup {
   videoId: string;
   videoTitle: string;
   mediaType: Video["media_type"];
   folderName: string | null;
-  folderColor: string | null;
-  duration: number | null;
   items: BookmarkItemData[];
 }
 
@@ -32,7 +20,6 @@ interface Props {
   filters: { id: string; label: string; count: number }[];
   filterVideoId: string;
   setFilter: (id: string) => void;
-  totalCount: number;
   loading: boolean;
   playingBookmarkId: string | null;
   /** Deep-link target to highlight + scroll to (from the Review bot). */
@@ -40,13 +27,6 @@ interface Props {
   onPlay: (bm: BookmarkItemData) => void;
   onRemove: (bookmarkId: string) => void;
   onEditNote: (bookmarkId: string, current: string | null) => void;
-}
-
-function formatDuration(seconds: number | null): string {
-  if (!seconds || !Number.isFinite(seconds)) return "";
-  const m = Math.floor(seconds / 60);
-  const s = Math.floor(seconds % 60);
-  return `${m}:${s.toString().padStart(2, "0")}`;
 }
 
 function formatTime(s: number): string {
@@ -62,7 +42,6 @@ export default function MobileBookmarks({
   filters,
   filterVideoId,
   setFilter,
-  totalCount,
   loading,
   playingBookmarkId,
   highlightedBookmarkId,
@@ -70,55 +49,27 @@ export default function MobileBookmarks({
   onRemove,
   onEditNote,
 }: Props) {
-  const router = useRouter();
-
   return (
     <div className="m-app">
       {/* TOP BAR */}
       <div className="m-bar">
-        <button
-          type="button"
-          className="m-icon-btn bordered"
-          aria-label="Back"
-          onClick={() => router.push("/")}
-        >
-          <BackIcon />
-        </button>
         <div className="m-bar-spacer">
-          <div className="m-bar-title" style={{ fontSize: 18 }}>
-            Bookmarks
-          </div>
+          <h1 className="m-bar-title">Bookmarks</h1>
         </div>
-        <button type="button" className="m-icon-btn" aria-label="Sort">
-          <SortIcon />
-        </button>
-        <button type="button" className="m-icon-btn" aria-label="More">
-          <DotsIcon />
-        </button>
       </div>
 
       {/* CONTENT */}
       <div className="m-content">
-        <div>
-          <h1 className="m-page-title">Saved sentences</h1>
-          <div className="m-bm-stats">
-            <span><b>{totalCount}</b> sentences</span>
-            <span style={{ color: "var(--text-4)" }}>·</span>
-            <span>from <b>{groups.length}</b> {groups.length === 1 ? "clip" : "clips"}</span>
-          </div>
-        </div>
-
         {loading ? (
-          <div className="m-empty">Loading bookmarks…</div>
+          <div className="m-empty">Loading…</div>
         ) : groups.length === 0 ? (
           <div className="m-empty">
-            <p style={{ marginBottom: 12 }}>No bookmarks yet.</p>
-            <Link href="/" style={{ color: "var(--accent-text)" }}>
-              Pick a clip to start saving sentences →
-            </Link>
+            No bookmarks yet. In a clip, tap the bookmark icon on a line to
+            save it here.
           </div>
         ) : (
           <>
+            {groups.length > 1 && (
             <div className="m-chips" role="tablist">
               {filters.map((f) => (
                 <button
@@ -132,34 +83,20 @@ export default function MobileBookmarks({
                 </button>
               ))}
             </div>
+            )}
 
             {visible.map((g) => (
               <div className="m-bm-group" key={g.videoId}>
                 <div className="m-bm-group-head">
-                  <span className="m-bm-group-thumb">
-                    <PlayIcon />
-                  </span>
-                  <div style={{ minWidth: 0, flex: 1 }}>
-                    <Link
-                      href={`/player/${g.videoId}`}
-                      className="m-bm-group-title"
-                      style={{ display: "block", color: "inherit", textDecoration: "none" }}
-                    >
-                      {g.videoTitle}
-                    </Link>
-                    <div className="m-bm-group-meta">
-                      {g.folderName ? (
-                        <>
-                          <b style={{ color: g.folderColor ?? "var(--text-3)" }}>
-                            {g.folderName}
-                          </b>
-                          {" · "}
-                        </>
-                      ) : null}
-                      {g.items.length} bookmark{g.items.length === 1 ? "" : "s"}
-                      {g.duration ? ` · ${formatDuration(g.duration)}` : ""}
-                    </div>
-                  </div>
+                  <Link
+                    href={`/player/${g.videoId}`}
+                    style={{ minWidth: 0, flex: 1, color: "inherit", textDecoration: "none" }}
+                  >
+                    <div className="m-bm-group-title">{g.videoTitle}</div>
+                    {g.folderName && (
+                      <div className="m-bm-group-meta">{g.folderName}</div>
+                    )}
+                  </Link>
                   <Link
                     href={`/practice?clip=${g.videoId}`}
                     className="m-icon-btn"
@@ -188,13 +125,9 @@ export default function MobileBookmarks({
                         <p className="m-bm-card-ko">{bm.translation}</p>
                       )}
                       {bm.note && (
-                        <span className="m-bm-card-note">
-                          <NoteIcon />
-                          {bm.note}
-                        </span>
+                        <p className="m-bm-card-note">{bm.note}</p>
                       )}
                       <div className="m-bm-card-foot">
-                        <span className="m-bm-card-date">{bm.date}</span>
                         <div className="m-bm-card-actions">
                           <button
                             type="button"
@@ -207,7 +140,7 @@ export default function MobileBookmarks({
                           <button
                             type="button"
                             className="m-bm-action"
-                            aria-label="Delete"
+                            aria-label="Remove bookmark"
                             onClick={() => onRemove(bm.bookmarkId)}
                           >
                             <TrashIcon />
@@ -231,10 +164,11 @@ export default function MobileBookmarks({
         )}
       </div>
 
-      {/* Practice all FAB */}
-      <Link href="/practice" className="m-fab">
-        <PracticeIcon /> Practice all
-      </Link>
+      {groups.length > 0 && (
+        <Link href="/practice" className="m-fab">
+          <PracticeIcon /> Practice all
+        </Link>
+      )}
 
       <MobileTabBar active="bookmarks" />
     </div>

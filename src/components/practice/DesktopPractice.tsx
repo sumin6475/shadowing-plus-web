@@ -4,13 +4,11 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
 import type { SrsVerdict } from "@/lib/types";
-import { folderColor } from "@/lib/folder-color";
 import { applyVerdict, type SrsState } from "@/lib/srs";
+import { VERDICTS, intervalLabel } from "@/lib/practice-verdicts";
 import { resolveAudioUrl } from "@/lib/resolve-media";
 import type { PracticeQueueItem } from "@/components/mobile/MobilePractice";
 import { PauseIcon, PlayIcon } from "@/components/clip/Icons";
-import { SettingsIcon } from "@/components/mobile/Icons";
-import { PlayIcon as ThumbPlayIcon } from "@/components/home/Icons";
 
 const SPEEDS = [0.5, 0.7, 0.85, 1.0, 1.15, 1.25, 1.5];
 
@@ -32,29 +30,10 @@ function prettySpeed(s: number): string {
   return s.toFixed(2).replace(/\.?0+$/, "") + "×";
 }
 
-function intervalLabel(verdict: SrsVerdict, state: SrsState): string {
-  const next = applyVerdict(state, verdict, new Date());
-  if (verdict === "again") return "< 1 min";
-  const days = next.interval_days;
-  if (days < 1) return "< 1 day";
-  if (days < 30) return `${Math.round(days)} day${days >= 2 ? "s" : ""}`;
-  const months = days / 30;
-  return `${months.toFixed(months < 10 ? 1 : 0)} mo`;
-}
-
 function CloseIcon() {
   return (
     <svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round">
       <path d="M4 4l8 8M12 4l-8 8" />
-    </svg>
-  );
-}
-function ShadowIcon() {
-  return (
-    <svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.4" strokeLinecap="round" strokeLinejoin="round">
-      <path d="M3.5 8c1-2.5 2.4-3.5 4.5-3.5S11.5 5.5 12.5 8" />
-      <path d="M3.5 8c1 2.5 2.4 3.5 4.5 3.5S11.5 10.5 12.5 8" />
-      <circle cx="8" cy="8" r="1.4" fill="currentColor" />
     </svg>
   );
 }
@@ -67,21 +46,6 @@ function LoopIcon() {
     </svg>
   );
 }
-function EyeIcon() {
-  return (
-    <svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round">
-      <path d="M2 8s2.2-3.5 6-3.5S14 8 14 8s-2.2 3.5-6 3.5S2 8 2 8z" />
-      <circle cx="8" cy="8" r="1.6" />
-    </svg>
-  );
-}
-function DoneCheck() {
-  return (
-    <svg width="36" height="36" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round">
-      <path d="M4 12l5 5 11-11" />
-    </svg>
-  );
-}
 
 export default function DesktopPractice({
   initialQueue,
@@ -91,9 +55,7 @@ export default function DesktopPractice({
   const router = useRouter();
   const [queue, setQueue] = useState<PracticeQueueItem[]>(initialQueue);
   const [cursor, setCursor] = useState(0);
-  const [verdicts, setVerdicts] = useState<SrsVerdict[]>([]);
   const [showKo, setShowKo] = useState(true);
-  const [shadow, setShadow] = useState(true);
   const [loop, setLoop] = useState(true);
   const [speedI, setSpeedI] = useState(2); // 0.85
   const [playing, setPlaying] = useState(false);
@@ -196,7 +158,6 @@ export default function DesktopPractice({
         return copy;
       });
       if (verdict !== "again") setCursor((c) => c + 1);
-      setVerdicts((v) => [...v, verdict]);
       setUndoStack((u) => [...u.slice(-2), { item, prevSrs, cursorWas, wasAgain: verdict === "again" }]);
 
       try {
@@ -216,7 +177,6 @@ export default function DesktopPractice({
     const last = undoStack[undoStack.length - 1];
     if (!last) return;
     setUndoStack((u) => u.slice(0, -1));
-    setVerdicts((v) => v.slice(0, -1));
     setQueue((prev) => {
       const copy = prev.slice();
       const idx = copy.findIndex((q) => q.bookmarkId === last.item.bookmarkId);
@@ -239,7 +199,6 @@ export default function DesktopPractice({
   const restart = useCallback(() => {
     setQueue(initialQueue);
     setCursor(0);
-    setVerdicts([]);
     setUndoStack([]);
   }, [initialQueue]);
 
@@ -262,7 +221,6 @@ export default function DesktopPractice({
       else if (e.key === "k" || e.key === "K" || e.key === "t" || e.key === "T") {
         setShowKo((v) => !v);
       } else if (e.key === "l" || e.key === "L") setLoop((v) => !v);
-      else if (e.key === "s" || e.key === "S") setShadow((v) => !v);
       else if (e.key === ",") setSpeedI((i) => (i + 1) % SPEEDS.length);
       else if (e.key === "Escape") router.push("/bookmarks");
     };
@@ -270,57 +228,33 @@ export default function DesktopPractice({
     return () => window.removeEventListener("keydown", onKey);
   }, [advance, isDone, router, togglePlay]);
 
+  const bar = (
+    <div className="pr-bar-left">
+      <button
+        type="button"
+        className="pr-back"
+        onClick={() => router.push("/bookmarks")}
+        aria-label="Back to bookmarks"
+        title="Back to bookmarks (Esc)"
+      >
+        <CloseIcon />
+      </button>
+      <h1 className="pr-title">Practice</h1>
+    </div>
+  );
+
   if (isDone) {
-    const stats = {
-      total: verdicts.length,
-      again: verdicts.filter((v) => v === "again").length,
-      good: verdicts.filter((v) => v === "good").length,
-      easy: verdicts.filter((v) => v === "easy").length,
-    };
     return (
       <div className="pr-page">
         <div className="pr-bar">
-          <div className="pr-bar-inner">
-            <div className="pr-bar-left">
-              <button
-                type="button"
-                className="pr-back"
-                onClick={() => router.push("/bookmarks")}
-                aria-label="Exit"
-              >
-                <CloseIcon />
-              </button>
-              <div className="pr-crumb">
-                <Link href="/bookmarks">Bookmarks</Link>
-                <span className="sep">›</span>
-                <span className="current">Practice all</span>
-              </div>
-            </div>
-          </div>
+          <div className="pr-bar-inner">{bar}</div>
         </div>
 
         <div className="pr-done">
-          <span className="pr-done-glyph"><DoneCheck /></span>
-          <h1 className="pr-done-title">Session complete</h1>
+          <h2 className="pr-done-title">Practice finished</h2>
           <p className="pr-done-sub">
-            Nice work. {stats.total} sentence{stats.total === 1 ? "" : "s"} reviewed.
-            Cards you marked <b style={{ color: "oklch(0.50 0.16 28)" }}>Again</b> are
-            scheduled to return shortly.
+            You reviewed {total} sentence{total === 1 ? "" : "s"}.
           </p>
-          <div className="pr-done-stats">
-            <div className="pr-done-stat">
-              <div className="pr-done-stat-num">{stats.again}</div>
-              <div className="pr-done-stat-label">Again</div>
-            </div>
-            <div className="pr-done-stat">
-              <div className="pr-done-stat-num">{stats.good}</div>
-              <div className="pr-done-stat-label">Good</div>
-            </div>
-            <div className="pr-done-stat">
-              <div className="pr-done-stat-num">{stats.easy}</div>
-              <div className="pr-done-stat-label">Easy</div>
-            </div>
-          </div>
           <div className="pr-done-actions">
             <button type="button" className="pr-done-btn" onClick={restart}>
               Practice again
@@ -335,32 +269,15 @@ export default function DesktopPractice({
     );
   }
 
-  const folderTint = item.folder ? folderColor(item.folder) : "var(--text-3)";
-  const upNext = queue.slice(cursor + 1, cursor + 3);
   const playerDuration = item.endTime - item.startTime;
   const playerPos = Math.max(0, currentTime - item.startTime);
   const playerPct = playerDuration > 0 ? Math.min(100, (playerPos / playerDuration) * 100) : 0;
 
   return (
     <div className="pr-page">
-      {/* Top bar */}
       <div className="pr-bar">
         <div className="pr-bar-inner">
-          <div className="pr-bar-left">
-            <button
-              type="button"
-              className="pr-back"
-              onClick={() => router.push("/bookmarks")}
-              aria-label="Exit"
-            >
-              <CloseIcon />
-            </button>
-            <div className="pr-crumb">
-              <Link href="/bookmarks">Bookmarks</Link>
-              <span className="sep">›</span>
-              <span className="current">Practice all</span>
-            </div>
-          </div>
+          {bar}
           <div className="pr-bar-right">
             <button
               type="button"
@@ -368,75 +285,23 @@ export default function DesktopPractice({
               onClick={undo}
               disabled={undoStack.length === 0}
             >
-              ← Undo
+              Undo
             </button>
-            <div className="pr-progress-pill">
-              <span>
-                <b>{cursor + 1}</b> / {total}
-              </span>
-              <div className="pr-pip-track">
-                <div
-                  className="pr-pip-fill"
-                  style={{ width: `${((cursor + 1) / total) * 100}%` }}
-                />
-              </div>
-            </div>
-            <button
-              type="button"
-              className="pr-back"
-              aria-label="Settings"
-              title="Settings (coming soon)"
-            >
-              <SettingsIcon />
-            </button>
+            <span className="pr-count">
+              {cursor + 1} of {total}
+            </span>
           </div>
         </div>
       </div>
 
       <div className="pr-stage">
         <div className="pr-stage-col">
-          {/* Source pill */}
-          <Link
-            href={`/player/${item.videoId}?t=${item.startTime}`}
-            className="pr-src"
-            style={{ color: folderTint }}
-          >
-            <span className="pr-src-thumb"><ThumbPlayIcon /></span>
-            {item.folderName && (
-              <span className="pr-src-folder">
-                <span className="pr-src-dot" />
-                <span style={{ color: "var(--text-2)" }}>{item.folderName}</span>
-              </span>
-            )}
-            <span className="pr-src-clip">{item.videoTitle}</span>
-            <span className="pr-src-time">{formatTime(item.startTime)}</span>
-          </Link>
-
-          {/* Sentence */}
           <div className="pr-sentence">
             <p className="pr-en">{item.text}</p>
-            {item.translation && (
-              showKo ? (
-                <p className="pr-ko">{item.translation}</p>
-              ) : (
-                <>
-                  <p className="pr-ko is-peeking" onClick={() => setShowKo(true)}>
-                    {item.translation}
-                  </p>
-                  <button
-                    type="button"
-                    className="pr-peek-row"
-                    onClick={() => setShowKo(true)}
-                  >
-                    Tap to reveal translation
-                    <kbd>K</kbd>
-                  </button>
-                </>
-              )
+            {item.translation && showKo && (
+              <p className="pr-ko">{item.translation}</p>
             )}
-            {item.note && (
-              <span className="pr-note">{item.note}</span>
-            )}
+            {item.note && <p className="pr-note">{item.note}</p>}
           </div>
 
           {/* Compact player */}
@@ -446,6 +311,7 @@ export default function DesktopPractice({
               className="pr-player-play"
               onClick={togglePlay}
               aria-label={playing ? "Pause" : "Play"}
+              title={(playing ? "Pause" : "Play") + " (Space)"}
             >
               {playing ? <PauseIcon /> : <PlayIcon />}
             </button>
@@ -473,85 +339,56 @@ export default function DesktopPractice({
               type="button"
               className="pr-player-speed"
               onClick={() => setSpeedI((i) => (i + 1) % SPEEDS.length)}
-              aria-label="Cycle speed"
+              aria-label={`Playback speed ${prettySpeed(speed)}. Click to change.`}
+              title="Change the playback speed"
             >
               {prettySpeed(speed)}
             </button>
           </div>
 
-          {/* Tools */}
           <div className="pr-tools">
-            <button
-              type="button"
-              className={"pr-tool" + (shadow ? " is-on" : "")}
-              onClick={() => setShadow((v) => !v)}
-            >
-              <ShadowIcon /> Shadow line <span className="key">S</span>
-            </button>
             <button
               type="button"
               className={"pr-tool" + (loop ? " is-on" : "")}
               onClick={() => setLoop((v) => !v)}
+              aria-pressed={loop}
+              title="Repeat the sentence until you pause (L)"
             >
-              <LoopIcon /> A–B loop <span className="key">L</span>
+              <LoopIcon /> Loop
             </button>
-            <button
-              type="button"
-              className={"pr-tool" + (!showKo ? " is-on" : "")}
-              onClick={() => setShowKo((v) => !v)}
-            >
-              <EyeIcon /> {showKo ? "Hide translation" : "Show translation"}{" "}
-              <span className="key">K</span>
-            </button>
+            {item.translation && (
+              <button
+                type="button"
+                className={"pr-tool" + (showKo ? " is-on" : "")}
+                onClick={() => setShowKo((v) => !v)}
+                aria-pressed={showKo}
+                title={(showKo ? "Hide the translation" : "Show the translation") + " (T)"}
+              >
+                Translation
+              </button>
+            )}
           </div>
+
+          <Link href={`/player/${item.videoId}?t=${item.startTime}`} className="pr-src">
+            From {item.videoTitle}
+          </Link>
         </div>
 
-        {/* SRS row */}
         <div className="pr-srs-wrap">
-          <div className="pr-srs-label">How well did you shadow this?</div>
+          <div className="pr-srs-label">How did it go?</div>
           <div className="pr-srs">
-            <button type="button" className="pr-srs-btn again" onClick={() => advance("again")}>
-              <span className="pr-srs-key">1</span>
-              <span className="pr-srs-btn-label">Again</span>
-              <span className="pr-srs-btn-sub">{intervalLabel("again", item.srs)}</span>
-            </button>
-            <button type="button" className="pr-srs-btn good" onClick={() => advance("good")}>
-              <span className="pr-srs-key">2</span>
-              <span className="pr-srs-btn-label">Good</span>
-              <span className="pr-srs-btn-sub">{intervalLabel("good", item.srs)}</span>
-            </button>
-            <button type="button" className="pr-srs-btn easy" onClick={() => advance("easy")}>
-              <span className="pr-srs-key">3</span>
-              <span className="pr-srs-btn-label">Easy</span>
-              <span className="pr-srs-btn-sub">{intervalLabel("easy", item.srs)}</span>
-            </button>
-          </div>
-        </div>
-
-        {/* Footer */}
-        <div className="pr-foot">
-          <div className="pr-foot-left">
-            <span className="pr-up-label">Up next</span>
-            <div className="pr-up-list">
-              {upNext.length === 0 ? (
-                <span style={{ fontSize: 12, color: "var(--text-4)" }}>
-                  You&apos;re on the last one
-                </span>
-              ) : (
-                upNext.map((nx) => (
-                  <span key={nx.bookmarkId} className="pr-up-pill">
-                    <span className="t">{formatTime(nx.startTime)}</span>
-                    <span className="en">{nx.text}</span>
-                  </span>
-                ))
-              )}
-            </div>
-          </div>
-          <div className="pr-shortcuts">
-            <span><b>Space</b>Play</span>
-            <span><b>1·2·3</b>Verdict</span>
-            <span><b>K</b>Translation</span>
-            <span><b>Esc</b>Exit</span>
+            {VERDICTS.map((v, i) => (
+              <button
+                key={v.id}
+                type="button"
+                className={"pr-srs-btn " + v.id}
+                onClick={() => advance(v.id)}
+                title={`${v.hint} (${i + 1})`}
+              >
+                <span className="pr-srs-btn-label">{v.label}</span>
+                <span className="pr-srs-btn-sub">{intervalLabel(v.id, item.srs)}</span>
+              </button>
+            ))}
           </div>
         </div>
       </div>

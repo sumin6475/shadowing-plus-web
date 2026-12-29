@@ -81,10 +81,13 @@ function CategoryField({
 
 function Row({
   item,
+  showCategory,
   onUpdate,
   onDelete,
 }: {
   item: WeakPoint;
+  /** False when the row already sits under its category heading. */
+  showCategory: boolean;
   onUpdate: FocusListActions["onUpdate"];
   onDelete: FocusListActions["onDelete"];
 }) {
@@ -122,9 +125,9 @@ function Row({
       <button
         type="button"
         className={"wp-star" + (item.starred ? " is-on" : "")}
-        aria-label={item.starred ? "Unstar" : "Star — focus while shadowing"}
+        aria-label={item.starred ? "Remove from the player" : "Show in the player"}
         aria-pressed={item.starred}
-        title="Star to show on the player"
+        title={item.starred ? "Remove from the player" : "Show in the player"}
         onClick={() => onUpdate(item.id, { starred: !item.starred })}
       >
         <StarGlyph filled={item.starred} />
@@ -173,14 +176,17 @@ function Row({
             onClick={() => setEditing(true)}
           >
             <span className="wp-label">{item.text}</span>
-            {item.category ? <span className="wp-tag">{item.category}</span> : null}
+            {showCategory && item.category ? (
+              <span className="wp-tag">{item.category}</span>
+            ) : null}
           </button>
         )}
       </div>
       <button
         type="button"
         className="wp-del"
-        aria-label="Delete"
+        aria-label="Delete weak point"
+        title="Delete"
         onClick={() => onDelete(item.id)}
       >
         ×
@@ -232,7 +238,7 @@ export default function FocusList({
         <input
           value={text}
           onChange={(e) => setText(e.target.value)}
-          placeholder={compact ? "Add a focus note…" : "Add a weak point…"}
+          placeholder="Add a weak point"
           maxLength={240}
           aria-label="New weak point"
         />
@@ -243,18 +249,19 @@ export default function FocusList({
       </form>
 
       {items.length === 0 ? (
-        <p className="wp-empty">{emptyLabel ?? "Nothing here yet."}</p>
+        <p className="wp-empty">{emptyLabel ?? "No weak points yet."}</p>
       ) : (
         groups.map((group) => (
           <section key={group.category ?? "none"} className="wp-group">
             {!compact && (
-              <h2 className="wp-group-title">{group.category ?? "Uncategorized"}</h2>
+              <h2 className="wp-group-title">{group.category ?? "No category"}</h2>
             )}
             <ul>
               {group.items.map((item) => (
                 <Row
                   key={item.id}
                   item={item}
+                  showCategory={!!compact}
                   onUpdate={onUpdate}
                   onDelete={onDelete}
                 />

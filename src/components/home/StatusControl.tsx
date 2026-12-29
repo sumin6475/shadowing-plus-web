@@ -9,16 +9,10 @@ export const STATUS_LABEL: Record<Exclude<PracticeStatus, "none">, string> = {
   done: "Completed",
 };
 
-interface Option {
-  key: PracticeStatus;
-  label: string;
-  desc: string;
-}
-
-const OPTIONS: Option[] = [
-  { key: "focusing", label: "Focusing", desc: "Working on this now" },
-  { key: "done", label: "Completed", desc: "Finished practicing" },
-  { key: "none", label: "Not started", desc: "Clear status" },
+const OPTIONS: { key: PracticeStatus; label: string }[] = [
+  { key: "focusing", label: "Focusing" },
+  { key: "done", label: "Completed" },
+  { key: "none", label: "Not started" },
 ];
 
 function StatusGlyph({ status }: { status: PracticeStatus }) {
@@ -90,7 +84,6 @@ export default function StatusControl({ status, onSet, variant = "row" }: Props)
       </button>
       {open && (
         <div className="status-menu" role="menu" onClick={(e) => e.stopPropagation()}>
-          <div className="status-menu-head">Practice status</div>
           {OPTIONS.map((opt) => {
             const selected = (status || "none") === opt.key;
             const cls =
@@ -109,10 +102,7 @@ export default function StatusControl({ status, onSet, variant = "row" }: Props)
                 <span className={"status-opt-glyph " + opt.key}>
                   <StatusGlyph status={opt.key} />
                 </span>
-                <span className="status-opt-text">
-                  <span className="status-opt-label">{opt.label}</span>
-                  <span className="status-opt-desc">{opt.desc}</span>
-                </span>
+                <span className="status-opt-label">{opt.label}</span>
                 {selected && (
                   <span className="status-opt-check">
                     <CheckIcon width="13" height="13" />

@@ -106,21 +106,6 @@
   }
 }
 
-.pm-menu-email {
-  padding: 9px 12px 10px;
-  font-size: 13px;
-  color: var(--text-4);
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.pm-menu-sep {
-  height: 1px;
-  background: var(--hairline-soft);
-  margin: 5px 0 6px;
-}
-
 .home-app .pm-menu-item {
   display: flex;
   align-items: center;
@@ -150,30 +135,6 @@
 .pm-menu-ic svg {
   width: 17px;
   height: 17px;
-}
-
-.home-app .pm-menu-danger {
-  color: oklch(0.55 0.18 28);
-}
-
-.pm-menu-danger .pm-menu-ic {
-  color: oklch(0.55 0.18 28);
-}
-
-.home-app .pm-menu-danger:hover {
-  background: oklch(0.955 0.03 28);
-}
-
-[data-theme="dark"] .pm-menu-danger {
-  color: oklch(0.72 0.16 28);
-}
-
-[data-theme="dark"] .pm-menu-danger .pm-menu-ic {
-  color: oklch(0.72 0.16 28);
-}
-
-[data-theme="dark"] .home-app .pm-menu-danger:hover {
-  background: oklch(0.3 0.06 28);
 }
 
 .home-app .pm-menu-item:disabled {

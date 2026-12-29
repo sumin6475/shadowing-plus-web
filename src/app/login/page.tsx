@@ -107,7 +107,7 @@ function LoginForm() {
   async function handleForgotPassword() {
     if (!emailValid) {
       setEmailTouched(true);
-      setError("Enter your email above, then click Forgot password.");
+      setError("Enter your email, then click Forgot password.");
       return;
     }
     setBusy(true);
@@ -142,14 +142,13 @@ function LoginForm() {
   return (
     <div className="login-page">
       <div className="login-card">
-        <Link href="/" className="login-title" aria-label="Studio Library home">
-          Studio Library
+        <Link href="/" className="login-title" aria-label="Shadowing Plus home">
+          Shadowing Plus
         </Link>
 
         {confirmSent ? (
           <p className="login-sent">
-            Almost there — check <b>{email}</b> to confirm your account, then
-            come back and sign in.
+            Check <b>{email}</b> to confirm your account, then sign in.
           </p>
         ) : resetSent ? (
           <>
@@ -188,7 +187,8 @@ function LoginForm() {
                 id="email"
                 type="email"
                 autoComplete="email"
-                placeholder="you@example.com"
+                placeholder="Email"
+                aria-label="Email"
                 value={email}
                 onChange={(e) => setEmail(e.target.value)}
                 onBlur={() => setEmailTouched(true)}
@@ -205,6 +205,7 @@ function LoginForm() {
                   mode === "signup" ? "new-password" : "current-password"
                 }
                 placeholder="Password"
+                aria-label="Password"
                 value={password}
                 onChange={(e) => setPassword(e.target.value)}
                 className="login-input"
@@ -226,7 +227,7 @@ function LoginForm() {
                     At least 8 characters
                   </li>
                   <li className={pw.case ? "met" : ""}>
-                    Upper &amp; lowercase letters
+                    Uppercase and lowercase letters
                   </li>
                   <li className={pw.number ? "met" : ""}>
                     At least one number
@@ -236,14 +237,16 @@ function LoginForm() {
               {(error ||
                 (emailTouched && email.trim().length > 0 && !emailValid)) && (
                 <p className="login-error">
-                  {error ?? "Please enter a valid email address."}
+                  {error ?? "Enter a valid email address."}
                 </p>
               )}
               <button type="submit" className="login-btn" disabled={!canSubmit}>
-                {busy
-                  ? "…"
-                  : mode === "signin"
-                    ? "Sign in"
+                {mode === "signin"
+                  ? busy
+                    ? "Signing in…"
+                    : "Sign in"
+                  : busy
+                    ? "Creating account…"
                     : "Create account"}
               </button>
             </form>

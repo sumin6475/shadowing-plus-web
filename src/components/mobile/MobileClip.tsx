@@ -19,7 +19,6 @@ import {
   Skip3BackIcon,
   Skip3ForwardIcon,
 } from "./Icons";
-import { ChevronDownIcon } from "@/components/home/Icons";
 import { RecDotIcon, StopRecIcon } from "@/components/clip/Icons";
 import RecordingsPanel from "@/components/clip/RecordingsPanel";
 import TranscriptMenu from "@/components/clip/TranscriptMenu";
@@ -39,6 +38,8 @@ interface Props {
   abActive: boolean;
   loopMode: LoopMode;
   speed: number;
+  /** Switch to the next playback speed; wraps back to the slowest. */
+  onNextSpeed: () => void;
   videoSlotRef: RefObject<HTMLDivElement | null>;
   bookmarkedIds: Set<string>;
   onTogglePlay: () => void;
@@ -101,6 +102,7 @@ export default function MobileClip({
   abActive,
   loopMode,
   speed,
+  onNextSpeed,
   videoSlotRef,
   bookmarkedIds,
   onTogglePlay,
@@ -231,25 +233,15 @@ export default function MobileClip({
           <BackIcon />
         </button>
         <div className="m-bar-clip-title">{video.title}</div>
-        <button
-          type="button"
-          className={"m-icon-btn" + (showTranslation ? "" : " is-on")}
-          aria-label="Toggle translation"
-          onClick={onToggleTranslation}
-        >
-          <EyeOffIcon />
-        </button>
       </div>
 
       {/* CONTENT — clip-mode keeps player+focus pinned, only transcript scrolls */}
       <div className="m-content m-content-clip">
         {/* Player */}
-        <div className="m-player">
+        <div className={"m-player" + (isVideo ? "" : " audio-only")}>
           {isVideo ? (
             <div ref={videoSlotRef} className="m-player-video-slot" />
-          ) : (
-            <div className="m-player-stage">Audio</div>
-          )}
+          ) : null}
           <div className="m-player-bar">
             <button
               type="button"
@@ -278,7 +270,6 @@ export default function MobileClip({
         {/* Focus card */}
         {showFocus && segment && (
           <div className="m-focus">
-            <div className="m-focus-time">{formatTime(segment.start_time)}</div>
             <p className="m-focus-en">
               <WordText
                 text={segment.text}
@@ -340,7 +331,7 @@ export default function MobileClip({
                 type="search"
                 value={query}
                 onChange={(e) => setQuery(e.target.value)}
-                placeholder="Search text or translation"
+                placeholder="Search the transcript"
                 aria-label="Search transcript"
               />
             </div>
@@ -405,8 +396,7 @@ export default function MobileClip({
       <div className="m-dock">
         <div className="m-dock-tools">
           <button type="button" className="m-tool-chip" onClick={onReplay}>
-            <ShadowIcon /> Shadow line
-            <span className="m-tool-chip-key">S</span>
+            <ShadowIcon /> Replay line
           </button>
           <button
             type="button"
@@ -422,9 +412,9 @@ export default function MobileClip({
             type="button"
             className={"m-tool-chip" + (showTranslation ? " is-on" : "")}
             onClick={onToggleTranslation}
+            aria-pressed={showTranslation}
           >
-            Trans
-            <span className="m-tool-chip-key">T</span>
+            Translation
           </button>
           <button
             type="button"
@@ -433,30 +423,31 @@ export default function MobileClip({
             aria-pressed={showFocus}
           >
             {showFocus ? <EyeIcon /> : <EyeOffIcon />}
-            Focus
+            Subtitle
           </button>
           <button
             type="button"
             className={"m-tool-chip" + (abActive ? " is-on" : "")}
             onClick={onToggleAB}
+            aria-pressed={abActive}
           >
-            A–B
-            <span className="m-tool-chip-key">R</span>
+            A–B repeat
           </button>
           <button
             type="button"
             className={"m-tool-chip" + (loopMode !== "off" ? " is-on" : "")}
             onClick={onToggleLoop}
             aria-pressed={loopMode !== "off"}
-            title="Loop: off → whole clip → current sentence"
           >
-            {loopMode === "sentence" ? "Loop line" : "Loop"}
+            {loopMode === "sentence" ? "Loop line" : loopMode === "off" ? "Loop" : "Loop clip"}
           </button>
-          <button type="button" className="m-tool-chip" title="Playback speed">
-            <span style={{ fontFamily: "var(--font-mono)", fontVariantNumeric: "tabular-nums", letterSpacing: 0 }}>
-              {formatSpeed(speed)}
-            </span>
-            <ChevronDownIcon />
+          <button
+            type="button"
+            className="m-tool-chip"
+            onClick={onNextSpeed}
+            aria-label={`Playback speed ${formatSpeed(speed)}. Tap to change.`}
+          >
+            Speed {formatSpeed(speed)}
           </button>
         </div>
         {recordError ? <div className="m-rec-error">{recordError}</div> : null}

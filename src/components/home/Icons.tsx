@@ -39,6 +39,15 @@ export function LibraryIcon(props: SVGProps<SVGSVGElement>) {
   );
 }
 
+export function PhraseIcon(props: SVGProps<SVGSVGElement>) {
+  return (
+    <svg width="14" height="14" viewBox="0 0 16 16" {...stroke} {...props}>
+      <path d="M2.5 3.5h11v7.5H8L5 13.5V11H2.5z" />
+      <path d="M5.5 6.2h5M5.5 8.4h3" />
+    </svg>
+  );
+}
+
 export function InboxIcon(props: SVGProps<SVGSVGElement>) {
   return (
     <svg width="14" height="14" viewBox="0 0 16 16" {...stroke} {...props}>
@@ -228,5 +237,20 @@ export function SignOutIcon(props: SVGProps<SVGSVGElement>) {
       <path d="M6 3.5H4a1 1 0 00-1 1v7a1 1 0 001 1h2" />
       <path d="M9.5 5.5L12 8l-2.5 2.5M12 8H6" />
     </svg>
+  );
+}
+
+/** Row thumbnail for a clip: a play mark for video, sound bars for audio. */
+export function ClipThumb({ kind }: { kind: "video" | "audio" }) {
+  return (
+    <span className="item-thumb" title={kind === "video" ? "Video" : "Audio"}>
+      {kind === "video" ? (
+        <PlayIcon />
+      ) : (
+        <svg width="14" height="14" viewBox="0 0 16 16" {...stroke} aria-hidden>
+          <path d="M3 6.5v3M5.5 4.5v7M8 3v10M10.5 5v6M13 6.5v3" />
+        </svg>
+      )}
+    </span>
   );
 }

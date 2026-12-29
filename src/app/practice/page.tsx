@@ -9,7 +9,6 @@ import MobilePractice, {
 } from "@/components/mobile/MobilePractice";
 import DesktopPractice from "@/components/practice/DesktopPractice";
 import MobileTabBar from "@/components/mobile/MobileTabBar";
-import { PracticeIcon } from "@/components/mobile/Icons";
 
 import "../home.css";
 import "../mobile.css";
@@ -67,6 +66,7 @@ function PracticeInner() {
 
       const { data, error } = await q;
       if (error) {
+        console.error("practice queue load failed:", error.message);
         setErr(error.message);
         setQueue([]);
         return;
@@ -110,94 +110,34 @@ function PracticeInner() {
 
   if (queue === null) {
     return (
-      <>
-        <div className="m-app">
-          <div className="m-content" style={{ paddingTop: 40, textAlign: "center", color: "var(--text-4)" }}>
-            Loading…
-          </div>
-        </div>
-        <DesktopShellMessage>
-          <p style={{ color: "var(--text-4)", fontSize: 14 }}>Loading…</p>
-        </DesktopShellMessage>
-      </>
+      <StateMessage>
+        <p>Loading…</p>
+      </StateMessage>
     );
   }
 
   if (err) {
     return (
-      <>
-        <div className="m-app">
-          <div className="m-content" style={{ paddingTop: 40, textAlign: "center" }}>
-            <p style={{ color: "var(--text-3)" }}>Couldn&apos;t load practice queue.</p>
-            <p style={{ color: "var(--text-4)", fontSize: 12 }}>{err}</p>
-            <p style={{ color: "var(--text-4)", fontSize: 12, marginTop: 12 }}>
-              If this is the first time, apply migration{" "}
-              <code>004_bookmarks_srs.sql</code> in Supabase.
-            </p>
-          </div>
-        </div>
-        <DesktopShellMessage title="Couldn&apos;t load practice queue">
-          <p style={{ color: "var(--text-3)", margin: 0 }}>{err}</p>
-          <p style={{ color: "var(--text-4)", fontSize: 13, marginTop: 12 }}>
-            If this is the first run, apply migration{" "}
-            <code>004_bookmarks_srs.sql</code> in Supabase.
-          </p>
-        </DesktopShellMessage>
-      </>
+      <StateMessage title="Could not load your practice list">
+        <p>Check your connection, then reload the page.</p>
+      </StateMessage>
     );
   }
 
   if (queue.length === 0) {
     return (
-      <>
-        <div className="m-app">
-          <div className="m-bar">
-            <div className="m-bar-spacer">
-              <div className="m-bar-title">
-                Studio Library
-              </div>
-            </div>
-          </div>
-          <div className="m-content" style={{ textAlign: "center", gap: 16 }}>
-            <h1 className="m-page-title" style={{ fontSize: 32 }}>
-              Nothing due
-            </h1>
-            <p className="m-page-sub">
-              {mode === "all"
-                ? "You don't have any bookmarks yet."
-                : "All caught up. Come back later — sentences will surface as their intervals elapse."}
-            </p>
-            {mode !== "all" && (
-              <Link href="/practice?mode=all" className="m-fab" style={{ position: "static", display: "inline-flex" }}>
-                <PracticeIcon /> Practice all anyway
-              </Link>
-            )}
-            <Link href="/bookmarks" style={{ color: "var(--accent-text)", marginTop: 12 }}>
-              ← Back to bookmarks
-            </Link>
-          </div>
-          <MobileTabBar active="practice" />
-        </div>
-        <DesktopShellMessage title="Nothing due">
-          <p style={{ color: "var(--text-3)", margin: 0, maxWidth: 440 }}>
-            {mode === "all"
-              ? "You don't have any bookmarks yet."
-              : "All caught up. Come back later — sentences will surface as their intervals elapse."}
-          </p>
-          {mode !== "all" && (
-            <Link
-              href="/practice?mode=all"
-              className="pr-done-btn primary"
-              style={{ marginTop: 8 }}
-            >
-              Practice all anyway
-            </Link>
-          )}
-          <Link href="/bookmarks" style={{ color: "var(--accent-text)", marginTop: 8 }}>
-            ← Back to bookmarks
+      <StateMessage title={mode === "all" ? "No bookmarks yet" : "Nothing to review now"}>
+        <p>
+          {mode === "all"
+            ? "Bookmark a line in the player to practice it here."
+            : "Your bookmarked sentences come back here when they are due for review."}
+        </p>
+        {mode !== "all" && (
+          <Link href="/practice?mode=all" className="pr-done-btn primary">
+            Practice all bookmarks
           </Link>
-        </DesktopShellMessage>
-      </>
+        )}
+      </StateMessage>
     );
   }
 
@@ -209,36 +149,49 @@ function PracticeInner() {
   );
 }
 
-function DesktopShellMessage({
+/** Loading, error and empty states. The same content on mobile and desktop. */
+function StateMessage({
   title,
   children,
 }: {
   title?: string;
   children: React.ReactNode;
 }) {
+  const body = (
+    <>
+      {title && <h1 className="pr-done-title">{title}</h1>}
+      <div className="pr-done-sub">{children}</div>
+    </>
+  );
   return (
-    <div className="pr-page">
-      <div className="pr-bar">
-        <div className="pr-bar-inner">
-          <div className="pr-bar-left">
-            <Link href="/bookmarks" className="pr-back" aria-label="Back">
-              ←
-            </Link>
-            <div className="pr-crumb">
-              <Link href="/bookmarks">Bookmarks</Link>
-              <span className="sep">›</span>
-              <span className="current">Practice all</span>
+    <>
+      <div className="m-app">
+        <div className="m-bar">
+          <div className="m-bar-spacer">
+            <div className="m-bar-title">Practice</div>
+          </div>
+        </div>
+        <div className="m-content pr-state">{body}</div>
+        <MobileTabBar active="practice" />
+      </div>
+      <div className="pr-page">
+        <div className="pr-bar">
+          <div className="pr-bar-inner">
+            <div className="pr-bar-left">
+              <Link
+                href="/bookmarks"
+                className="pr-back"
+                aria-label="Back to bookmarks"
+                title="Back to bookmarks"
+              >
+                ←
+              </Link>
+              <h1 className="pr-title">Practice</h1>
             </div>
           </div>
         </div>
+        <div className="pr-done pr-state">{body}</div>
       </div>
-      <div
-        className="pr-done"
-        style={{ paddingTop: 120, justifyContent: "flex-start" }}
-      >
-        {title && <h1 className="pr-done-title">{title}</h1>}
-        {children}
-      </div>
-    </div>
+    </>
   );
 }

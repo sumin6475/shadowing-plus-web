@@ -22,12 +22,7 @@ import type { BookmarkItemData } from "@/components/bookmarks/BookmarkItem";
 import MobileBookmarks, {
   type MobileBookmarkGroup,
 } from "@/components/mobile/MobileBookmarks";
-import { folderColor } from "@/lib/folder-color";
-import {
-  ChevronDownIcon,
-  DrillIcon,
-  SortIcon,
-} from "@/components/bookmarks/Icons";
+import { DrillIcon } from "@/components/bookmarks/Icons";
 
 import "../home.css";
 import "./bookmarks.css";
@@ -58,29 +53,7 @@ interface Group {
   videoTitle: string;
   mediaType: Video["media_type"];
   folderName: string | null;
-  folderColor: string | null;
-  duration: number | null;
   items: BookmarkItemData[];
-}
-
-function formatRelative(iso: string): string {
-  const t = new Date(iso).getTime();
-  if (!Number.isFinite(t)) return "";
-  const diffMs = Date.now() - t;
-  const sec = Math.round(diffMs / 1000);
-  if (sec < 60) return "just now";
-  const min = Math.round(sec / 60);
-  if (min < 60) return `${min}m ago`;
-  const hr = Math.round(min / 60);
-  if (hr < 24) return `${hr}h ago`;
-  const day = Math.round(hr / 24);
-  if (day < 7) return `${day}d ago`;
-  const wk = Math.round(day / 7);
-  if (wk < 5) return `${wk}w ago`;
-  const mo = Math.round(day / 30);
-  if (mo < 12) return `${mo}mo ago`;
-  const yr = Math.round(day / 365);
-  return `${yr}y ago`;
 }
 
 export default function BookmarksPage() {
@@ -155,10 +128,6 @@ export default function BookmarksPage() {
           videoTitle: v.title,
           mediaType: v.media_type,
           folderName: v.folder?.name ?? null,
-          folderColor: v.folder
-            ? folderColor({ id: v.folder.id, color: v.folder.color })
-            : null,
-          duration: v.duration,
           items: [],
         };
         byVideo.set(v.id, g);
@@ -172,7 +141,6 @@ export default function BookmarksPage() {
         note: bm.memo,
         startTime: bm.segment.start_time,
         endTime: bm.segment.end_time,
-        date: formatRelative(bm.created_at),
       });
     }
     return Array.from(byVideo.values());
@@ -210,6 +178,8 @@ export default function BookmarksPage() {
 
     setFilterVideoId(owner.videoId);
     setHighlightId(targetId);
+    // The filter effect below rewrites the URL without `bookmarkId`, so a
+    // manual refresh does not flash the sentence again.
 
     // Wait a frame so the filtered list has rendered the anchor before we
     // scroll to it. Desktop and mobile render separate DOM trees (one hidden
@@ -222,16 +192,30 @@ export default function BookmarksPage() {
       el?.scrollIntoView({ behavior: "smooth", block: "center" });
     });
 
-    // Drop the param from the URL without a navigation, so a manual refresh
-    // lands on a clean /bookmarks.
-    window.history.replaceState(null, "", "/bookmarks");
-
     const clear = setTimeout(() => setHighlightId(null), 2600);
     return () => {
       cancelAnimationFrame(raf);
       clearTimeout(clear);
     };
   }, [loading, groups]);
+
+  // The clip filter lives in the URL (?clip=<videoId>) so it survives a reload.
+  useEffect(() => {
+    const clip = new URLSearchParams(window.location.search).get("clip");
+    if (clip) setFilterVideoId(clip);
+  }, []);
+  const urlReady = useRef(false);
+  useEffect(() => {
+    if (!urlReady.current) {
+      urlReady.current = true;
+      return;
+    }
+    window.history.replaceState(
+      null,
+      "",
+      filterVideoId === "all" ? "/bookmarks" : `/bookmarks?clip=${filterVideoId}`,
+    );
+  }, [filterVideoId]);
 
   const totalCount = groups.reduce((n, g) => n + g.items.length, 0);
   const filters = useMemo(
@@ -398,13 +382,8 @@ export default function BookmarksPage() {
         .select()
         .single();
       if (error) {
-        if (/color/i.test(error.message)) {
-          alert(
-            "Couldn't save the folder color. Apply supabase/migrations/003_folder_color.sql, then try again.",
-          );
-        } else {
-          alert(`Failed to create folder: ${error.message}`);
-        }
+        console.warn("folder create failed:", error.message);
+        alert("Could not create the folder. Try again.");
         return;
       }
       if (data) {
@@ -426,7 +405,7 @@ export default function BookmarksPage() {
   const deleteFolder = useCallback(async (folder: Folder) => {
     if (
       !confirm(
-        `Delete folder "${folder.name}"?\nClips inside will move to the root.`,
+        `Delete folder "${folder.name}"?\nIts clips stay in All clips.`,
       )
     )
       return;
@@ -449,9 +428,8 @@ export default function BookmarksPage() {
         .update({ color })
         .eq("id", id);
       if (error) {
-        alert(
-          "Couldn't save the color. Apply supabase/migrations/003_folder_color.sql.",
-        );
+        console.warn("folder color update failed:", error.message);
+        alert("Could not save the folder color. Try again.");
         refresh();
       }
     },
@@ -461,7 +439,10 @@ export default function BookmarksPage() {
   const reorderFolders = useCallback(async (next: Folder[]) => {
     setFolders(next);
     const err = await persistFolderPositions(next);
-    if (err) alert(`Couldn't reorder folders: ${err}`);
+    if (err) {
+      console.warn("folder reorder failed:", err);
+      alert("Could not save the folder order. Try again.");
+    }
   }, []);
 
   // Cutoff is captured at mount; useState initializer is the canonical place
@@ -500,40 +481,24 @@ export default function BookmarksPage() {
 
       <main className="main">
         <div className="main-inner">
-          <header className="bm-head">
-            <div>
-              <h1 className="page-title">Bookmarks</h1>
-              <div className="bm-head-meta">
-                <span><b>{totalCount}</b> saved sentences</span>
-                <span style={{ color: "var(--text-4)" }}>·</span>
-                <span>from <b>{groups.length}</b> {groups.length === 1 ? "clip" : "clips"}</span>
+          <header className="page-head">
+            <h1 className="page-title">Bookmarks</h1>
+            {groups.length > 0 && (
+              <div className="page-actions">
+                <Link href="/practice" className="btn primary">
+                  <DrillIcon /> Practice all
+                </Link>
               </div>
-            </div>
-            <div className="page-actions">
-              <button
-                type="button"
-                className="btn ghost"
-                disabled
-                title="Sort (only Newest first for now)"
-              >
-                <SortIcon /> Newest first <ChevronDownIcon />
-              </button>
-              <Link
-                href="/practice"
-                className="btn primary"
-                title="Start a Practice all drill"
-              >
-                <DrillIcon /> Practice all
-              </Link>
-            </div>
+            )}
           </header>
 
           {loading ? (
-            <div className="bm-loading">Loading bookmarks…</div>
+            <p className="empty">Loading…</p>
           ) : groups.length === 0 ? (
             <BookmarksEmpty />
           ) : (
             <>
+              {groups.length > 1 && (
               <div className="bm-filters">
                 {filters.map((f) => (
                   <button
@@ -549,6 +514,7 @@ export default function BookmarksPage() {
                   </button>
                 ))}
               </div>
+              )}
 
               {visible.map((g) => {
                 return (
@@ -558,7 +524,6 @@ export default function BookmarksPage() {
                     videoTitle={g.videoTitle}
                     mediaType={g.mediaType}
                     folderName={g.folderName}
-                    duration={g.duration}
                     items={g.items}
                     play={{ playingBookmarkId }}
                     highlightedBookmarkId={highlightId}
@@ -582,7 +547,6 @@ export default function BookmarksPage() {
       filters={filters}
       filterVideoId={filterVideoId}
       setFilter={setFilterVideoId}
-      totalCount={totalCount}
       loading={loading}
       playingBookmarkId={playingBookmarkId}
       highlightedBookmarkId={highlightId}

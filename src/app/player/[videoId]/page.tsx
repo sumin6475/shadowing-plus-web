@@ -776,9 +776,9 @@ export default function PlayerPage({
 
     const ms = navigator.mediaSession;
     ms.metadata = new MediaMetadata({
-      title: video.title || "Studio Library",
-      artist: folderName || "Studio Library",
-      album: "Studio Library",
+      title: video.title || "Shadowing Plus",
+      artist: folderName || "Shadowing Plus",
+      album: "Shadowing Plus",
       artwork: [
         { src: "/icons/icon-192.png", sizes: "192x192", type: "image/png" },
         { src: "/icons/icon-512.png", sizes: "512x512", type: "image/png" },
@@ -1068,6 +1068,7 @@ export default function PlayerPage({
         abActive={abRepeat !== null}
         loopMode={loopMode}
         speed={SPEEDS[speedIdx]}
+        onNextSpeed={() => setSpeedIdx((i) => (i + 1) % SPEEDS.length)}
         videoSlotRef={mobileVideoSlotRef}
         bookmarkedIds={
           new Set(

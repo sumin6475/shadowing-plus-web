@@ -1,11 +1,5 @@
 import type { Metadata, Viewport } from "next";
-import {
-  Inter,
-  Source_Serif_4,
-  JetBrains_Mono,
-  Instrument_Serif,
-  Newsreader,
-} from "next/font/google";
+import { Inter, Instrument_Serif, Newsreader } from "next/font/google";
 import RecoveryLinkRedirect from "@/components/RecoveryLinkRedirect";
 import "./globals.css";
 import "./mobile.css";
@@ -18,17 +12,7 @@ const inter = Inter({
   weight: ["400", "500", "600", "700", "800", "900"],
 });
 
-const sourceSerif = Source_Serif_4({
-  subsets: ["latin"],
-  variable: "--font-serif",
-});
-
-const jetbrainsMono = JetBrains_Mono({
-  subsets: ["latin"],
-  variable: "--font-mono",
-});
-
-// Home page editorial serif. Loaded by next/font for FOUT-free render;
+// Display serif for page titles and saved lines. Loaded by next/font for FOUT-free render;
 // home.css consumes it via --font-instrument-serif.
 const instrumentSerif = Instrument_Serif({
   subsets: ["latin"],
@@ -90,7 +74,7 @@ export default function RootLayout({
   return (
     <html
       lang="en"
-      className={`${inter.variable} ${sourceSerif.variable} ${jetbrainsMono.variable} ${instrumentSerif.variable} ${newsreader.variable} h-full antialiased`}
+      className={`${inter.variable} ${instrumentSerif.variable} ${newsreader.variable} h-full antialiased`}
       style={{
         // Pretendard variable comes from a CDN; home.css falls back to this
         // string when --font-pretendard isn't explicitly set elsewhere.

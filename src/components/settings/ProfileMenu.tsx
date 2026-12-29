@@ -89,10 +89,6 @@ export default function ProfileMenu() {
 
       {menuOpen && (
         <div className="pm-menu" role="menu">
-          <div className="pm-menu-email" title={email ?? undefined}>
-            {email ?? "Signed in"}
-          </div>
-          <div className="pm-menu-sep" />
           <button
             type="button"
             className="pm-menu-item"
@@ -123,7 +119,7 @@ export default function ProfileMenu() {
           </button>
           <button
             type="button"
-            className="pm-menu-item pm-menu-danger"
+            className="pm-menu-item"
             role="menuitem"
             onClick={signOut}
             disabled={signingOut}

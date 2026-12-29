@@ -73,7 +73,7 @@ export function useUpload(onJobQueued: () => void): UseUpload {
         for (const file of list) {
           const mediaType = detectMediaType(file.name, file.type);
           if (!mediaType) {
-            setError(`Unsupported file type: ${file.name}`);
+            setError(`${file.name} is not a video or audio file.`);
             continue;
           }
           const title = deriveTitle(file.name);
@@ -97,7 +97,8 @@ export function useUpload(onJobQueued: () => void): UseUpload {
             if (presignRes.status === 429 && body.error) {
               throw new Error(body.error);
             }
-            throw new Error(`Upload init failed: ${body.error ?? presignRes.status}`);
+            console.error("upload init failed", body.error ?? presignRes.status);
+            throw new Error(`Could not upload ${file.name}. Try again.`);
           }
           const { jobId, uploadUrl } = (await presignRes.json()) as {
             jobId: string;
@@ -113,7 +114,8 @@ export function useUpload(onJobQueued: () => void): UseUpload {
             },
           });
           if (!putRes.ok) {
-            throw new Error(`R2 upload failed (${putRes.status})`);
+            console.error("storage upload failed", putRes.status);
+            throw new Error(`Could not upload ${file.name}. Try again.`);
           }
 
           fetch(`/api/jobs/${jobId}/run`, { method: "POST" }).catch((e) => {

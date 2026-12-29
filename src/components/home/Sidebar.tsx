@@ -13,7 +13,8 @@ import {
   HomeIcon,
   InboxIcon,
   LibraryIcon,
-  SearchIcon,
+  PhraseIcon,
+  PlusIcon,
   StarIcon,
 } from "./Icons";
 
@@ -108,22 +109,9 @@ export default function Sidebar({
 
   return (
     <aside className="sidebar">
-      <div className="brand">
-        Studio Library
-      </div>
-
-      <div className="search">
-        <span className="icon"><SearchIcon /></span>
-        <input
-          placeholder="Search clips, folders…"
-          aria-label="Search (not yet active)"
-          disabled
-        />
-        <kbd>⌘K</kbd>
-      </div>
+      <div className="brand">Shadowing Plus</div>
 
       <nav className="nav-section" aria-label="Library">
-        <div className="nav-head"><span>Library</span></div>
         <button
           type="button"
           className={"nav-item" + (isHomeActive ? " active" : "")}
@@ -161,7 +149,7 @@ export default function Sidebar({
           href="/phrases"
           className={"nav-item" + (onPhrasesRoute ? " active" : "")}
         >
-          <span className="nav-icon"><LibraryIcon /></span>
+          <span className="nav-icon"><PhraseIcon /></span>
           <span className="nav-label">Phrase Bank</span>
         </Link>
         <Link
@@ -182,7 +170,7 @@ export default function Sidebar({
             title="New folder"
             aria-label="New folder"
           >
-            ＋
+            <PlusIcon width={12} height={12} />
           </button>
         </div>
         {orderedFolders.map((f) => {

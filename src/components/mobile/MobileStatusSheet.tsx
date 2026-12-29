@@ -6,13 +6,12 @@ import { CheckIcon, CircleDashedIcon } from "@/components/home/Icons";
 interface Option {
   key: PracticeStatus;
   label: string;
-  desc: string;
 }
 
 const OPTIONS: Option[] = [
-  { key: "focusing", label: "Focusing", desc: "Working on this now" },
-  { key: "done", label: "Completed", desc: "Finished practicing" },
-  { key: "none", label: "Not started", desc: "Clear status" },
+  { key: "focusing", label: "Focusing" },
+  { key: "done", label: "Completed" },
+  { key: "none", label: "Not started" },
 ];
 
 interface Target {
@@ -72,7 +71,6 @@ export default function MobileStatusSheet({ target, onPick, onClose }: Props) {
                 </span>
                 <span className="m-sheet-opt-text">
                   <span className="m-sheet-opt-label">{opt.label}</span>
-                  <span className="m-sheet-opt-desc">{opt.desc}</span>
                 </span>
                 {selected && (
                   <span className="m-sheet-opt-check">

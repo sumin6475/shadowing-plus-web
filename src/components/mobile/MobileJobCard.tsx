@@ -1,34 +1,9 @@
 "use client";
 
 import { useState } from "react";
-import type { Job, StageName } from "@/lib/types";
+import type { Job } from "@/lib/types";
+import { jobStageLabel } from "@/lib/job-stage-label";
 import { CheckIcon } from "@/components/home/Icons";
-
-const STAGES: StageName[] = [
-  "extract",
-  "transcribe",
-  "postprocess",
-  "translate",
-  "persist",
-];
-
-// Friendly mobile labels — short label under the step dot, long "doing" line
-// shown as the active-stage status text.
-const STAGE_LABEL: Record<StageName, string> = {
-  extract: "Extract",
-  transcribe: "Transcribe",
-  postprocess: "Refine",
-  translate: "Translate",
-  persist: "Save",
-};
-
-const STAGE_DOING: Record<StageName, string> = {
-  extract: "Extracting audio",
-  transcribe: "Transcribing speech",
-  postprocess: "Cleaning up transcript",
-  translate: "Translating",
-  persist: "Saving to library",
-};
 
 function XIcon() {
   return (
@@ -56,20 +31,13 @@ export default function MobileJobCard({ job, onChanged }: Props) {
 
   const isFailed = job.status === "failed";
   const isReady = job.status === "ready";
-  const currentIdx = job.current_stage ? STAGES.indexOf(job.current_stage) : 0;
 
   const pct = isReady ? 100 : Math.max(0, Math.min(100, Math.round(job.progress)));
 
-  const statusText = isFailed
-    ? "Failed — tap retry"
-    : isReady
-      ? "Ready to shadow"
-      : job.current_stage
-        ? STAGE_DOING[job.current_stage] + "…"
-        : "Queued";
+  const statusText = jobStageLabel(job);
 
   async function dismiss() {
-    if (!confirm(`Remove "${job.title}"? Source file will be deleted.`)) return;
+    if (!confirm(`Remove "${job.title}"? The uploaded file is deleted too.`)) return;
     setBusy(true);
     try {
       await fetch(`/api/jobs/${job.id}`, { method: "DELETE" });
@@ -121,7 +89,7 @@ export default function MobileJobCard({ job, onChanged }: Props) {
             >
               {statusText}
             </span>
-            <span className="m-upload-pct">{isReady ? "" : pct + "%"}</span>
+            <span className="m-upload-pct">{isReady || isFailed ? "" : pct + "%"}</span>
           </div>
         </div>
         {isFailed ? (
@@ -130,9 +98,8 @@ export default function MobileJobCard({ job, onChanged }: Props) {
             className="m-upload-cancel"
             onClick={retry}
             disabled={busy}
-            aria-label="Retry"
           >
-            {busy ? "…" : "Retry"}
+            {busy ? "Trying again…" : "Try again"}
           </button>
         ) : (
           <button
@@ -140,7 +107,7 @@ export default function MobileJobCard({ job, onChanged }: Props) {
             className="m-upload-cancel"
             onClick={dismiss}
             disabled={busy}
-            aria-label={isReady ? "Dismiss" : "Cancel upload"}
+            aria-label="Remove"
           >
             <XIcon />
           </button>
@@ -151,26 +118,6 @@ export default function MobileJobCard({ job, onChanged }: Props) {
         <div className="m-upload-fill" style={{ width: pct + "%" }} />
       </div>
 
-      <ol className="m-upload-steps">
-        {STAGES.map((s, i) => {
-          const state =
-            isReady || i < currentIdx
-              ? "done"
-              : isFailed && i === currentIdx
-                ? "failed"
-                : i === currentIdx
-                  ? "active"
-                  : "pending";
-          return (
-            <li key={s} className={"m-upload-step is-" + state}>
-              <span className="m-upload-step-dot">
-                {state === "done" ? <CheckIcon width="11" height="11" /> : null}
-              </span>
-              <span className="m-upload-step-label">{STAGE_LABEL[s]}</span>
-            </li>
-          );
-        })}
-      </ol>
     </div>
   );
 }

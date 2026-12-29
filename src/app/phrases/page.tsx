@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useState, type FormEvent } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent } from "react";
 import { useRouter } from "next/navigation";
 import { supabase } from "@/lib/supabase";
 import type { Folder } from "@/lib/types";
@@ -19,25 +19,16 @@ import {
   PB_STATUS,
   PhraseCard,
   PhraseBankEmpty,
-  ReadinessMeter,
-  ReviewPanel,
-  SuggestionCard,
   NoResults,
   type PhraseRow,
-  type ReviewItem,
 } from "@/components/phrases/PhraseBank";
 import { PlusIcon, SearchIcon } from "@/components/phrases/Icons";
 
+import MobileTabBar from "@/components/mobile/MobileTabBar";
 import "../home.css";
 import "./phrases.css";
 
 const ACTIVE_SECTION_KEY = "sp:home:section";
-
-const REVIEW_WHY: Partial<Record<PhraseDisplayStatus, string>> = {
-  refresh: "learned earlier, not practiced recently",
-  recognizing: "understood, but not yet used independently",
-  practicing: "ready for a real-answer challenge",
-};
 
 function zeroCounts(): Record<PhraseDisplayStatus, number> {
   return { new: 0, recognizing: 0, practicing: 0, ready: 0, refresh: 0 };
@@ -54,7 +45,6 @@ export default function PhrasesPage() {
   const [filter, setFilter] = useState<PhraseDisplayStatus | "all">("all");
   const [openId, setOpenId] = useState<string | null>(null);
   const [checks, setChecks] = useState<Record<string, { id: PhraseQuickCheck; days: number }>>({});
-  const [reviewDismissed, setReviewDismissed] = useState(false);
 
   const [addOpen, setAddOpen] = useState(false);
   const [text, setText] = useState("");
@@ -64,16 +54,29 @@ export default function PhrasesPage() {
   const [formError, setFormError] = useState<string | null>(null);
 
   const [newFolderOpen, setNewFolderOpen] = useState(false);
-  const [dismissedSuggest, setDismissedSuggest] = useState<Set<string>>(new Set());
 
+  // The search text and the status filter live in the URL (?q=…&status=…).
   useEffect(() => {
-    try {
-      const raw = localStorage.getItem("sp:pb:dismissedSuggest");
-      if (raw) setDismissedSuggest(new Set(JSON.parse(raw) as string[]));
-    } catch {
-      /* ignore */
+    const params = new URLSearchParams(window.location.search);
+    const status = params.get("status");
+    if (status && (PB_ORDER as string[]).includes(status)) {
+      setFilter(status as PhraseDisplayStatus);
     }
+    const text = params.get("q");
+    if (text) setQ(text);
   }, []);
+  const urlReady = useRef(false);
+  useEffect(() => {
+    if (!urlReady.current) {
+      urlReady.current = true;
+      return;
+    }
+    const params = new URLSearchParams();
+    if (q.trim()) params.set("q", q.trim());
+    if (filter !== "all") params.set("status", filter);
+    const query = params.toString();
+    window.history.replaceState(null, "", query ? `/phrases?${query}` : "/phrases");
+  }, [q, filter]);
 
   const refresh = useCallback(async () => {
     const [phrasesRes, foldersRes, videosRes] = await Promise.all([
@@ -106,8 +109,7 @@ export default function PhrasesPage() {
   }, [refresh]);
 
   // Fold each phrase to its display status, sorted by last practiced (then by
-  // save date for never-practiced), matching the design's "Sorted by last
-  // practiced".
+  // save date for phrases never practiced).
   const withStatus = useMemo(() => {
     const now = new Date();
     return phrases
@@ -146,19 +148,10 @@ export default function PhrasesPage() {
     [withStatus, filter, query],
   );
 
-  const reviewItems: ReviewItem[] = useMemo(
-    () =>
-      withStatus
-        .filter(({ display }) => display === "refresh" || display === "recognizing" || display === "practicing")
-        .slice(0, 4)
-        .map(({ p, display }) => ({ id: p.id, phrase: p.text, status: display, why: REVIEW_WHY[display] ?? "" })),
-    [withStatus],
-  );
-
   const filters = useMemo(
     () => [
-      { id: "all" as const, label: "All", n: phrases.length, dot: undefined as string | undefined },
-      ...PB_ORDER.map((k) => ({ id: k, label: PB_STATUS[k].label, n: counts[k], dot: PB_STATUS[k].dot })),
+      { id: "all" as const, label: "All", n: phrases.length },
+      ...PB_ORDER.map((k) => ({ id: k, label: PB_STATUS[k].label, n: counts[k] })),
     ],
     [phrases.length, counts],
   );
@@ -201,9 +194,9 @@ export default function PhrasesPage() {
       })
       .eq("id", p.id);
     if (error) {
-      alert(
-        "Couldn't save review progress. Apply supabase/migrations/018_phrase_learning_status.sql in Supabase, then try again.",
-      );
+      // A missing column means migration 018_phrase_learning_status.sql is not applied.
+      console.warn("phrase review update failed:", error.message);
+      alert("Could not save your answer. Try again.");
     }
   }, []);
 
@@ -235,7 +228,7 @@ export default function PhrasesPage() {
         });
         const data = (await res.json().catch(() => ({}))) as { item?: PhraseRow; alreadySaved?: boolean; error?: string };
         if (!res.ok || !data.item) {
-          setFormError(data.error || "Couldn't save this phrase.");
+          setFormError(data.error || "Could not save the phrase. Try again.");
           return;
         }
         if (!data.alreadySaved) {
@@ -246,7 +239,7 @@ export default function PhrasesPage() {
         setNote("");
         setAddOpen(false);
       } catch {
-        setFormError("Network error. Try again.");
+        setFormError("Could not reach the server. Try again.");
       } finally {
         setSaving(false);
       }
@@ -271,7 +264,8 @@ export default function PhrasesPage() {
     async (input: { name: string; color: string }) => {
       const { data, error } = await supabase.from("folders").insert({ name: input.name, color: input.color, position: nextFolderPosition(folders) }).select().single();
       if (error) {
-        alert(`Failed to create folder: ${error.message}`);
+        console.warn("folder create failed:", error.message);
+        alert("Could not create the folder. Try again.");
         return;
       }
       if (data) {
@@ -289,7 +283,7 @@ export default function PhrasesPage() {
   }, []);
 
   const deleteFolder = useCallback(async (folder: Folder) => {
-    if (!confirm(`Delete folder "${folder.name}"?\nClips inside will move to the root.`)) return;
+    if (!confirm(`Delete folder "${folder.name}"?\nIts clips stay in All clips.`)) return;
     await supabase.from("folders").delete().eq("id", folder.id);
     setFolders((prev) => prev.filter((f) => f.id !== folder.id));
   }, []);
@@ -302,7 +296,10 @@ export default function PhrasesPage() {
   const reorderFolders = useCallback(async (next: Folder[]) => {
     setFolders(next);
     const err = await persistFolderPositions(next);
-    if (err) alert(`Couldn't reorder folders: ${err}`);
+    if (err) {
+      console.warn("folder reorder failed:", err);
+      alert("Could not save the folder order. Try again.");
+    }
   }, []);
 
   const [recentCutoff] = useState(() => Date.now() - 14 * 24 * 3600 * 1000);
@@ -311,27 +308,9 @@ export default function PhrasesPage() {
     [allVideos, recentCutoff],
   );
 
-  const showReview = !reviewDismissed && reviewItems.length > 0;
-
-  // The nudge card surfaces the top due phrase that hasn't been dismissed.
-  const suggestion = useMemo(
-    () => reviewItems.find((r) => !dismissedSuggest.has(r.id)) ?? null,
-    [reviewItems, dismissedSuggest],
-  );
-  const dismissSuggestion = useCallback((id: string) => {
-    setDismissedSuggest((prev) => {
-      const next = new Set(prev).add(id);
-      try {
-        localStorage.setItem("sp:pb:dismissedSuggest", JSON.stringify([...next]));
-      } catch {
-        /* ignore */
-      }
-      return next;
-    });
-  }, []);
-
   return (
-      <div className="home-app pb-home">
+    <>
+      <div className="home-app pb-home mobile-ok">
         <Sidebar
           active={{ kind: "all" }}
           onSelect={handleSidebarSelect}
@@ -355,82 +334,79 @@ export default function PhrasesPage() {
 
         <main className="main">
           <div className="main-inner pb-page">
-            <div className="pb-head">
-              <div>
-                <h1 className="page-title">Phrase Bank</h1>
-                <div className="pb-head-meta">
-                  <span>English you understood, kept here — ready when you need to say it</span>
-                </div>
-              </div>
+            <header className="page-head">
+              <h1 className="page-title">Phrase Bank</h1>
               <div className="page-actions">
                 <button type="button" className="btn primary" onClick={() => setAddOpen((v) => !v)}>
-                  <PlusIcon /> Add a phrase
+                  <PlusIcon /> Add phrase
                 </button>
               </div>
-            </div>
+            </header>
 
             {addOpen && (
               <form className="pb-add-form" onSubmit={addManual}>
                 <label>
                   Phrase
-                  <input value={text} onChange={(e) => setText(e.target.value)} placeholder="e.g. take the plunge" maxLength={240} autoFocus />
+                  <input value={text} onChange={(e) => setText(e.target.value)} placeholder="take the plunge" maxLength={240} autoFocus />
                 </label>
                 <label>
                   Meaning <span>(optional)</span>
-                  <input value={meaning} onChange={(e) => setMeaning(e.target.value)} placeholder="What this phrase means to you" maxLength={500} />
+                  <input value={meaning} onChange={(e) => setMeaning(e.target.value)} placeholder="to start something after hesitating" maxLength={500} />
                 </label>
                 <label>
                   Note <span>(optional)</span>
-                  <input value={note} onChange={(e) => setNote(e.target.value)} placeholder="When you’d use it, or its nuance" maxLength={500} />
+                  <input value={note} onChange={(e) => setNote(e.target.value)} placeholder="When you would use it" maxLength={500} />
                 </label>
                 {formError && <p className="pb-add-error">{formError}</p>}
-                <button type="submit" className="btn primary" disabled={!text.trim() || saving} style={{ justifySelf: "start" }}>
-                  {saving ? "Saving…" : "Save to Phrase Bank"}
-                </button>
+                <div className="pb-add-actions">
+                  <button type="submit" className="btn primary" disabled={!text.trim() || saving}>
+                    {saving ? "Saving…" : "Add phrase"}
+                  </button>
+                  <button type="button" className="btn ghost" onClick={() => setAddOpen(false)}>
+                    Cancel
+                  </button>
+                </div>
               </form>
             )}
 
-            {!loading && phrases.length > 0 && <ReadinessMeter counts={counts} total={phrases.length} />}
-
-            {!loading && showReview && <ReviewPanel items={reviewItems} onDismiss={() => setReviewDismissed(true)} />}
-
-            <div className="pb-searchbar">
-              <SearchIcon />
-              <input
-                value={q}
-                onChange={(e) => setQ(e.target.value)}
-                placeholder={"Try “take the plunge”, “job interview”, or “Saved from video”…"}
-              />
-              <kbd>⌘K</kbd>
-            </div>
-
             {!loading && phrases.length > 0 && (
-              <div className="pb-filters">
-                {filters.map((f) => (
-                  <button key={f.id} type="button" className={"pb-chip" + (filter === f.id ? " active" : "")} onClick={() => setFilter(f.id)}>
-                    {f.dot && <span className="dot" style={{ background: f.dot }} />}
-                    {f.label}
-                    <span className="n">{f.n}</span>
-                  </button>
-                ))}
+              <div className="pb-tools">
+                <label className="pb-searchbar">
+                  <SearchIcon />
+                  <input
+                    type="search"
+                    value={q}
+                    onChange={(e) => setQ(e.target.value)}
+                    placeholder="Search phrases"
+                    aria-label="Search phrases"
+                  />
+                </label>
+                <div className="pb-filters" role="tablist" aria-label="Filter by status">
+                  {filters.map((f) => (
+                    <button
+                      key={f.id}
+                      type="button"
+                      role="tab"
+                      aria-selected={filter === f.id}
+                      className={"pb-chip" + (filter === f.id ? " active" : "")}
+                      title={f.id === "all" ? undefined : PB_STATUS[f.id].blurb}
+                      onClick={() => setFilter(f.id)}
+                    >
+                      {f.label}
+                      <span className="n">{f.n}</span>
+                    </button>
+                  ))}
+                </div>
               </div>
             )}
 
             {loading ? (
-              <p className="pb-loading">Loading Phrase Bank…</p>
+              <p className="empty">Loading…</p>
             ) : phrases.length === 0 ? (
               <PhraseBankEmpty onAdd={() => setAddOpen(true)} />
             ) : visible.length === 0 ? (
               <NoResults q={q} onClear={() => { setQ(""); setFilter("all"); }} onAdd={() => { setText(q); setAddOpen(true); }} />
             ) : (
-              <>
-                <div className="pb-count">
-                  <span>
-                    {visible.length} phrase{visible.length === 1 ? "" : "s"}
-                    {filter !== "all" ? " · " + PB_STATUS[filter].label : ""}
-                  </span>
-                  <span>Sorted by last practiced</span>
-                </div>
                 <div className="pb-list">
                   {visible.map(({ p, display }) => (
                     <PhraseCard
@@ -446,18 +422,14 @@ export default function PhrasesPage() {
                     />
                   ))}
                 </div>
-              </>
             )}
           </div>
         </main>
-
-        {!loading && suggestion && (
-          <SuggestionCard
-            phrase={suggestion.phrase}
-            why={suggestion.why}
-            onDismiss={() => dismissSuggestion(suggestion.id)}
-          />
-        )}
       </div>
+      {/* Phones: this page has no separate mobile layout, only the tab bar. */}
+      <div className="m-app m-app-nav">
+        <MobileTabBar active={null} />
+      </div>
+    </>
   );
 }

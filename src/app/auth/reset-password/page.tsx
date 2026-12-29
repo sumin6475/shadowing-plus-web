@@ -116,15 +116,15 @@ function ResetPasswordForm() {
   return (
     <div className="login-page">
       <div className="login-card">
-        <p className="login-title">{fromApp ? "Myne" : <>Shadowing<span className="login-plus">+</span></>}</p>
+        <p className="login-title">{fromApp ? "Myne" : "Shadowing Plus"}</p>
 
         {phase === "verifying" && <p className="login-sent">Checking your reset link…</p>}
 
         {phase === "invalid" && (
           <>
             <p className="login-sent">
-              This reset link is invalid or has expired. Links work once and
-              expire after an hour — request a new one and open the latest email.
+              This reset link no longer works. A link works once and expires
+              after an hour. Request a new one and open the latest email.
             </p>
             {linkError && <p className="login-error">{linkError}</p>}
             {!fromApp && (
@@ -178,13 +178,13 @@ function ResetPasswordForm() {
             />
             <ul className="login-reqs" aria-label="Password requirements">
               <li className={pw.length ? "met" : ""}>At least 8 characters</li>
-              <li className={pw.case ? "met" : ""}>Upper &amp; lowercase letters</li>
+              <li className={pw.case ? "met" : ""}>Uppercase and lowercase letters</li>
               <li className={pw.number ? "met" : ""}>At least one number</li>
               <li className={match ? "met" : ""}>Both passwords match</li>
             </ul>
             {error && <p className="login-error">{error}</p>}
             <button type="submit" className="login-btn" disabled={!canSubmit}>
-              {busy ? "…" : "Save new password"}
+              {busy ? "Saving…" : "Save new password"}
             </button>
           </form>
         )}

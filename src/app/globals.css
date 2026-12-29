@@ -16,11 +16,11 @@
   --popover: #ffffff;
   --primary: #e05d38;
   --sidebar: #dddfe2;
-  --font-mono: "JetBrains Mono", monospace;
+  --font-mono: ui-monospace, "SFMono-Regular", Menlo, Consolas, monospace;
   --font-sans: "Inter", sans-serif;
   --secondary: #f3f4f6;
   --background: #e8ebed;
-  --font-serif: "Source Serif 4", serif;
+  --font-serif: var(--font-instrument-serif), "Iowan Old Style", Baskerville, serif;
   --foreground: #333333;
   --destructive: #ef4444;
   --shadow-blur: 3px;

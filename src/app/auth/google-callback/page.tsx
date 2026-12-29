@@ -43,7 +43,7 @@ function GoogleCallbackContent() {
   const code = params.get("code");
   const next = params.get("next");
   const [error, setError] = useState<string | null>(() =>
-    code ? null : "Missing authorization code.",
+    code ? null : "The sign-in link is incomplete.",
   );
 
   useEffect(() => {
@@ -76,7 +76,7 @@ function GoogleCallbackContent() {
       // exchange resolved in the gap between the two calls above.
       supabase.auth.getSession().then(({ data: { session } }) => {
         if (session) finish();
-        else if (!settled) setError("Timed out completing Google sign-in.");
+        else if (!settled) setError("Google took too long to answer.");
       });
     }, EXCHANGE_TIMEOUT_MS);
 
@@ -91,7 +91,7 @@ function GoogleCallbackContent() {
   return (
     <main style={SHELL}>
       <div style={{ textAlign: "center" }}>
-        <p>Google sign-in failed: {error}</p>
+        <p>Could not sign in with Google. {error}</p>
         <Link href={`/login?next=${encodeURIComponent(safeNext(next))}`}>
           Back to sign in
         </Link>

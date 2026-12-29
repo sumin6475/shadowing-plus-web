@@ -4,13 +4,6 @@ import type { Segment } from "@/lib/types";
 import WordText from "@/components/WordText";
 import { visibleTranslation } from "@/lib/pipeline/translate-map";
 
-function formatTime(s: number): string {
-  if (!Number.isFinite(s) || s < 0) return "0:00";
-  const m = Math.floor(s / 60);
-  const sec = Math.floor(s % 60);
-  return `${m}:${sec.toString().padStart(2, "0")}`;
-}
-
 interface Props {
   segment: Segment | null;
   showTranslation: boolean;
@@ -26,9 +19,6 @@ export default function FocusLine({
 }: Props) {
   return (
     <div className="focus">
-      <div className="focus-time">
-        {segment ? formatTime(segment.start_time) : ""}
-      </div>
       <div className="focus-en">
         {segment ? (
           <WordText

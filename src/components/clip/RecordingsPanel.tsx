@@ -36,7 +36,7 @@ export default function RecordingsPanel({
 
   return (
     <div className={"takes-panel" + (variant === "mobile" ? " is-mobile" : "")}>
-      <div className="takes-head">Takes</div>
+      <div className="takes-head">Recordings</div>
       {saving ? <div className="takes-status">Saving…</div> : null}
       {error ? <div className="takes-error">{error}</div> : null}
       {items.length > 0 ? (
@@ -73,7 +73,7 @@ export default function RecordingsPanel({
         </ul>
       ) : null}
       <p className="takes-privacy">
-        Recordings stay in your account. You can delete them anytime.
+        Recordings stay in your account.
       </p>
     </div>
   );

@@ -25,7 +25,7 @@ export default function NotificationsPanel() {
       setStatus(data.connected ? "connected" : "disconnected");
     } catch {
       setStatus("error");
-      setErrorMsg("Couldn't load your notification settings.");
+      setErrorMsg("Could not load your notification settings.");
     }
   }, []);
 
@@ -41,7 +41,7 @@ export default function NotificationsPanel() {
       if (Date.now() > deadline) {
         window.clearInterval(interval);
         setStatus("disconnected");
-        setErrorMsg("Connection timed out — try again.");
+        setErrorMsg("The connection timed out. Try again.");
         return;
       }
       const res = await fetch("/api/bot/connect");
@@ -60,12 +60,13 @@ export default function NotificationsPanel() {
     try {
       const res = await fetch("/api/bot/connect", { method: "POST" });
       const data = await res.json();
-      if (!res.ok) throw new Error(data.error ?? "Failed to start connection");
+      if (!res.ok) throw new Error(data.error ?? "connect failed");
       window.open(data.deepLink as string, "_blank", "noopener,noreferrer");
       setStatus("connecting");
     } catch (e) {
+      console.error("telegram connect failed:", e);
       setStatus("error");
-      setErrorMsg(e instanceof Error ? e.message : "Failed to start connection");
+      setErrorMsg("Could not start the connection.");
     }
   }
 
@@ -79,20 +80,20 @@ export default function NotificationsPanel() {
       setStatus("disconnected");
     } catch {
       setStatus(prev);
-      setErrorMsg("Failed to disconnect — try again.");
+      setErrorMsg("Could not disconnect. Try again.");
     }
   }
 
   return (
     <div className="set-panel">
       <div className="set-field">
-        <div className="set-field-label">Daily review via Telegram</div>
+        <div className="set-field-label">Daily review on Telegram</div>
         <p className="set-field-help">
-          Get your due bookmarks sent to Telegram once a day, with buttons to
-          grade each one — no need to open the app.
+          Once a day, Telegram sends you the bookmarks that are due for review,
+          with buttons to grade each one.
         </p>
 
-        {status === "loading" && <p className="set-note">Loading…</p>}
+        {status === "loading" && <p className="set-field-help">Loading…</p>}
 
         {status === "disconnected" && (
           <button type="button" className="set-primary-btn" onClick={connect}>
@@ -103,9 +104,8 @@ export default function NotificationsPanel() {
 
         {status === "connecting" && (
           <>
-            <p className="set-note">
-              Opened Telegram — tap <strong>Start</strong> in the chat to finish
-              connecting. This updates automatically.
+            <p className="set-field-help">
+              In Telegram, tap <strong>Start</strong> to finish connecting.
             </p>
             <button type="button" className="set-primary-btn" disabled>
               Waiting for Telegram…
@@ -118,7 +118,7 @@ export default function NotificationsPanel() {
             <div className="set-tg-status">
               <CheckIcon /> Connected
             </div>
-            <button type="button" className="set-danger-btn" onClick={disconnect}>
+            <button type="button" className="set-btn" onClick={disconnect}>
               Disconnect
             </button>
           </>

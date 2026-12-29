@@ -65,15 +65,9 @@ const UploadDropzone = forwardRef<UploadDropzoneHandle, Props>(
               ? "Uploading…"
               : dragging
                 ? "Drop to upload"
-                : "Drop a video or audio file, or click to choose"}
-          </div>
-          <div className="dropzone-sub">
-            Title is taken from the filename — you can rename later.
+                : "Drop a video or audio file here, or click to choose one"}
           </div>
           {error && <div className="dropzone-error">{error}</div>}
-        </div>
-        <div className="dropzone-meta">
-          <span className="dropzone-formats">MP4 · MP3 · WAV · M4A · MOV</span>
         </div>
       </div>
     );

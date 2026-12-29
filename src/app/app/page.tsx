@@ -9,6 +9,7 @@ import {
   type KeyboardEvent,
   type MouseEvent,
 } from "react";
+import { flushSync } from "react-dom";
 import Link from "next/link";
 import { supabase } from "@/lib/supabase";
 import type { Folder, Job, PracticeStatus, Video } from "@/lib/types";
@@ -25,14 +26,14 @@ import MobileLibrary from "@/components/mobile/MobileLibrary";
 import {
   CheckIcon,
   ChevronDownIcon,
+  ClipThumb,
   DotsIcon,
-  PlayIcon,
   PlusIcon,
 } from "@/components/home/Icons";
 import { folderColor } from "@/lib/folder-color";
 import { nextFolderPosition } from "@/lib/folders";
 import { persistFolderPositions } from "@/lib/persist-folders";
-import { clipKind } from "@/lib/clip-kind";
+import { formatDuration } from "@/lib/format-duration";
 import Dashboard from "@/components/home/Dashboard";
 import type { PracticeSession } from "@/lib/practice-stats";
 
@@ -42,11 +43,37 @@ import "../dashboard.css";
 const ACTIVE_SECTION_KEY = "sp:home:section";
 const RECENT_DAYS = 14;
 
-function formatDuration(seconds: number | null): string {
-  if (!seconds || !Number.isFinite(seconds)) return "--:--";
-  const m = Math.floor(seconds / 60);
-  const s = Math.floor(seconds % 60);
-  return `${m}:${s.toString().padStart(2, "0")}`;
+type StatusFilter = "all" | "focusing" | "done";
+
+// The section and the status filter live in the URL, so a view survives a
+// reload and can be opened in a new tab.
+function readUrlState(): {
+  section: ActiveSection | null;
+  status: StatusFilter | null;
+} {
+  const q = new URLSearchParams(window.location.search);
+  const folder = q.get("folder");
+  const view = q.get("view");
+  const status = q.get("status");
+  return {
+    section: folder
+      ? { kind: "folder", id: folder }
+      : view === "home" || view === "all" || view === "recent"
+        ? { kind: view }
+        : null,
+    status:
+      status === "all" || status === "focusing" || status === "done"
+        ? status
+        : null,
+  };
+}
+
+function writeUrlState(section: ActiveSection, status: StatusFilter) {
+  const q = new URLSearchParams();
+  if (section.kind === "folder") q.set("folder", section.id);
+  else q.set("view", section.kind);
+  if (section.kind !== "home" && status !== "focusing") q.set("status", status);
+  window.history.replaceState(null, "", `${window.location.pathname}?${q}`);
 }
 
 function loadActiveSection(): ActiveSection {
@@ -91,9 +118,6 @@ export default function HomePage() {
   const [editVideoTitle, setEditVideoTitle] = useState("");
   const videoInputRef = useRef<HTMLInputElement>(null);
 
-  // Signed-in email — used for the dashboard greeting.
-  const [email, setEmail] = useState<string | null>(null);
-
   const [newFolderOpen, setNewFolderOpen] = useState(false);
 
   // Two-step destructive delete:
@@ -105,9 +129,7 @@ export default function HomePage() {
   const deleteTimerRef = useRef<number | null>(null);
   const recentlyDeletedRef = useRef<Video | null>(null);
 
-  const [statusFilter, setStatusFilter] = useState<"all" | "focusing" | "done">(
-    "focusing",
-  );
+  const [statusFilter, setStatusFilter] = useState<StatusFilter>("focusing");
 
   const [menuOpenFor, setMenuOpenFor] = useState<string | null>(null);
   const [menuView, setMenuView] = useState<"main" | "move">("main");
@@ -121,10 +143,21 @@ export default function HomePage() {
 
   const dropzoneRef = useRef<UploadDropzoneHandle>(null);
 
-  // Hydrate active section from localStorage (client-only)
+  // Restore the view on load: the URL wins, then the last section used.
   useEffect(() => {
-    setActive(loadActiveSection());
+    const url = readUrlState();
+    setActive(url.section ?? loadActiveSection());
+    if (url.status) setStatusFilter(url.status);
   }, []);
+
+  const urlReady = useRef(false);
+  useEffect(() => {
+    if (!urlReady.current) {
+      urlReady.current = true;
+      return;
+    }
+    writeUrlState(active, statusFilter);
+  }, [active, statusFilter]);
 
   const refreshJobs = useCallback(async () => {
     // Jobs drive processing feedback, so fetch them through the authenticated
@@ -190,7 +223,6 @@ export default function HomePage() {
         data: { user },
       } = await supabase.auth.getUser();
       if (cancelled || !user) return;
-      setEmail(user.email ?? null);
 
       // Authorize the Realtime socket with the user's JWT. With RLS on
       // (migration 008), Supabase Realtime only delivers postgres_changes rows
@@ -309,14 +341,9 @@ export default function HomePage() {
         .select()
         .single();
       if (error) {
-        // Common cause: migration 003_folder_color.sql not applied → no `color` column.
-        if (/color/i.test(error.message)) {
-          alert(
-            "Couldn't save the folder color. Apply supabase/migrations/003_folder_color.sql, then try again.",
-          );
-        } else {
-          alert(`Failed to create folder: ${error.message}`);
-        }
+        // A missing `color` column means migration 003_folder_color.sql is not applied.
+        console.warn("folder create failed:", error.message);
+        alert("Could not create the folder. Try again.");
         return;
       }
       if (data) {
@@ -337,7 +364,7 @@ export default function HomePage() {
     async (folder: Folder) => {
       if (
         !confirm(
-          `Delete folder "${folder.name}"?\nClips inside will move to the root.`,
+          `Delete folder "${folder.name}"?\nIts clips stay in All clips.`,
         )
       )
         return;
@@ -367,9 +394,7 @@ export default function HomePage() {
       if (error) {
         // Likely the `color` column hasn't been added yet via migration 003_folder_color.sql.
         console.warn("folder color update failed:", error.message);
-        alert(
-          "Couldn't save the color. Apply supabase/migrations/003_folder_color.sql.",
-        );
+        alert("Could not save the folder color. Try again.");
         refreshAll();
       }
     },
@@ -379,7 +404,10 @@ export default function HomePage() {
   const reorderFolders = useCallback(async (next: Folder[]) => {
     setFolders(next);
     const err = await persistFolderPositions(next);
-    if (err) alert(`Couldn't reorder folders: ${err}`);
+    if (err) {
+      console.warn("folder reorder failed:", err);
+      alert("Could not save the folder order. Try again.");
+    }
   }, []);
 
   // Video CRUD
@@ -451,9 +479,7 @@ export default function HomePage() {
       if (error) {
         // Likely migration 005 not applied → no practice_status column.
         console.warn("video status update failed:", error.message);
-        alert(
-          "Couldn't save status. Apply supabase/migrations/005_video_practice_status.sql.",
-        );
+        alert("Could not save the status. Try again.");
         refreshAll();
       }
     },
@@ -615,39 +641,14 @@ export default function HomePage() {
   const activeFolder =
     active.kind === "folder" ? folders.find((f) => f.id === active.id) : null;
 
-  const sectionHeader = useMemo(() => {
-    if (active.kind === "recent") {
-      return {
-        title: "Recently added",
-        sub: `Clips added in the last ${RECENT_DAYS} days.`,
-        label: "This window",
-      };
-    }
-    if (active.kind === "folder") {
-      return {
-        title: activeFolder?.name ?? "Folder",
-        sub: "Clips you sorted into this folder.",
-        label: "Clips",
-      };
-    }
-    return {
-      title: "All clips",
-      sub: "Everything in your library, newest first.",
-      label: "All clips",
-    };
-  }, [active, activeFolder]);
+  const sectionTitle =
+    active.kind === "recent"
+      ? "Recently added"
+      : active.kind === "folder"
+        ? (activeFolder?.name ?? "Folder")
+        : "All clips";
 
   const activeJobs = jobs.filter((j) => j.status !== "ready");
-
-  const totalDurationLabel = useMemo(() => {
-    let total = 0;
-    for (const v of visibleVideos) total += v.duration ?? 0;
-    if (total <= 0) return "";
-    const m = Math.round(total / 60);
-    if (m < 60) return `${m}m`;
-    const h = Math.floor(m / 60);
-    return `${h}h ${m % 60}m`;
-  }, [visibleVideos]);
 
   const statusOf = (v: Video): PracticeStatus => v.practice_status || "none";
   const statusCounts = useMemo(() => {
@@ -712,12 +713,15 @@ export default function HomePage() {
 
       {active.kind === "home" ? (
         <Dashboard
-          email={email}
           videos={videos}
           folders={folders}
-          bookmarksCount={bookmarksCount}
           practiceSessions={practiceSessions}
-          onAddClip={() => dropzoneRef.current?.pick()}
+          loading={loading}
+          onAddClip={() => {
+            // The file picker lives in the library view, so switch to it first.
+            flushSync(() => setSection({ kind: "all" }));
+            dropzoneRef.current?.pick();
+          }}
           onOpenLibrary={() => setSection({ kind: "all" })}
           onSelectFolder={(id) => setSection({ kind: "folder", id })}
           onNewFolder={openNewFolder}
@@ -726,20 +730,16 @@ export default function HomePage() {
       <main className="main">
         <div className="main-inner">
           <header className="page-head">
-            <div>
+            <h1 className="page-title">
               {active.kind === "folder" && activeFolder && (
                 <span
                   className="nav-folder-dot"
-                  style={{
-                    display: "inline-block",
-                    marginBottom: 10,
-                    color: folderColor(activeFolder),
-                  }}
+                  style={{ color: folderColor(activeFolder) }}
+                  aria-hidden="true"
                 />
               )}
-              <h1 className="page-title">{sectionHeader.title}</h1>
-              <p className="page-sub">{sectionHeader.sub}</p>
-            </div>
+              {sectionTitle}
+            </h1>
             <div className="page-actions">
               {videos.length > 0 && (
                 <button
@@ -781,48 +781,33 @@ export default function HomePage() {
           )}
 
           <section>
-            <div className="section-head">
-              <span className="section-title">{sectionHeader.label}</span>
-              {visibleVideos.length > 0 && (
-                <span className="clips-meta">
-                  {visibleVideos.length}{" "}
-                  {visibleVideos.length === 1 ? "clip" : "clips"}
-                  {totalDurationLabel ? ` · ${totalDurationLabel}` : ""}
-                </span>
-              )}
-              <div className="section-meta">
-                {visibleVideos.length > 0 && (
-                  <div
-                    className="filter-seg"
-                    role="tablist"
-                    aria-label="Practice status filter"
+            {visibleVideos.length > 0 && (
+              <div
+                className="filter-seg"
+                role="tablist"
+                aria-label="Filter by status"
+              >
+                {(
+                  [
+                    { key: "focusing", label: "Focusing" },
+                    { key: "done", label: "Completed" },
+                    { key: "all", label: "All" },
+                  ] as const
+                ).map((seg) => (
+                  <button
+                    type="button"
+                    key={seg.key}
+                    className={statusFilter === seg.key ? "active" : ""}
+                    role="tab"
+                    aria-selected={statusFilter === seg.key}
+                    onClick={() => setStatusFilter(seg.key)}
                   >
-                    {(
-                      [
-                        { key: "all", label: "All" },
-                        { key: "focusing", label: "Focusing", dot: "focusing" },
-                        { key: "done", label: "Completed", dot: "done" },
-                      ] as const
-                    ).map((seg) => (
-                      <button
-                        type="button"
-                        key={seg.key}
-                        className={statusFilter === seg.key ? "active" : ""}
-                        role="tab"
-                        aria-selected={statusFilter === seg.key}
-                        onClick={() => setStatusFilter(seg.key)}
-                      >
-                        {"dot" in seg && (
-                          <span className={"seg-dot " + seg.dot} aria-hidden="true" />
-                        )}
-                        <span>{seg.label}</span>
-                        <span className="seg-count">{statusCounts[seg.key]}</span>
-                      </button>
-                    ))}
-                  </div>
-                )}
+                    <span>{seg.label}</span>
+                    <span className="seg-count">{statusCounts[seg.key]}</span>
+                  </button>
+                ))}
               </div>
-            </div>
+            )}
 
             {selectMode && (shownVideos.length > 0 || selectedIds.size > 0) && (
               <div className="bulk-bar">
@@ -876,71 +861,41 @@ export default function HomePage() {
               <p className="empty">Loading…</p>
             ) : visibleVideos.length === 0 ? (
               videos.length === 0 ? (
-                <div className="onboard">
-                  <div className="onboard-title">
-                    Welcome — let&rsquo;s shadow your first clip
-                  </div>
-                  <p className="onboard-sub">
-                    Drop a video or audio file above, or press &ldquo;Add
-                    clip.&rdquo; Here&rsquo;s the loop you&rsquo;ll fall into:
+                <div className="empty-state">
+                  <div className="empty-title">Add your first clip</div>
+                  <p>
+                    Upload a video or audio file. You get a transcript with a
+                    translation, and you can repeat each line until you can say
+                    it.
                   </p>
-                  <ol className="onboard-steps">
-                    <li>
-                      <span className="onboard-num">1</span>
-                      <div className="onboard-step">
-                        <b>Capture</b>
-                        <span>
-                          Add a clip — we auto-align the subtitles and add a
-                          translation.
-                        </span>
-                      </div>
-                    </li>
-                    <li>
-                      <span className="onboard-num">2</span>
-                      <div className="onboard-step">
-                        <b>Drill</b>
-                        <span>
-                          Loop a line, slow it down, hide the subtitle, and say
-                          it out loud.
-                        </span>
-                      </div>
-                    </li>
-                    <li>
-                      <span className="onboard-num">3</span>
-                      <div className="onboard-step">
-                        <b>Retain</b>
-                        <span>
-                          Bookmark the tricky lines — they come back in your
-                          daily review.
-                        </span>
-                      </div>
-                    </li>
-                  </ol>
                   <button
                     type="button"
                     className="btn primary"
                     onClick={() => dropzoneRef.current?.pick()}
                   >
-                    Add your first clip
+                    <PlusIcon /> Add clip
                   </button>
                 </div>
               ) : (
-                <div className="empty">
-                  <div className="empty-title">No clips here yet</div>
-                  <div>Drop a file above to start shadowing.</div>
-                </div>
+                <p className="empty">
+                  {active.kind === "folder"
+                    ? "This folder is empty. Move clips here from a clip's menu."
+                    : `No clips added in the last ${RECENT_DAYS} days.`}
+                </p>
               )
             ) : shownVideos.length === 0 ? (
-              <div className="filter-empty">
-                <div className="fe-title">
-                  {statusFilter === "focusing"
-                    ? "Nothing in focus right now"
-                    : "No completed clips yet"}
-                </div>
-                <div className="fe-sub">
-                  Open a clip&apos;s status badge to change it.
-                </div>
-              </div>
+              <p className="empty">
+                {statusFilter === "focusing"
+                  ? "No clips marked Focusing."
+                  : "No clips marked Completed."}{" "}
+                <button
+                  type="button"
+                  className="link-btn"
+                  onClick={() => setStatusFilter("all")}
+                >
+                  Show all clips
+                </button>
+              </p>
             ) : (
               <ul className="list">
                 {shownVideos.map((video) => {
@@ -952,9 +907,7 @@ export default function HomePage() {
                       : null;
                   const card = (
                     <>
-                      <div className="item-thumb" data-kind={video.media_type}>
-                        <PlayIcon />
-                      </div>
+                      <ClipThumb kind={video.media_type} />
                       <div className="item-body">
                         {editingVideoId === video.id ? (
                           <span className="item-title">
@@ -972,23 +925,19 @@ export default function HomePage() {
                             />
                           </span>
                         ) : (
-                          <span
-                            className="item-title"
-                            onClick={(e) => startEditVideo(e, video)}
-                            title={video.title}
-                          >
+                          <span className="item-title" title={video.title}>
                             <span className="item-title-text" data-lines="2">
                               {video.title}
-                              <span className="item-tag">{clipKind(video)}</span>
                             </span>
                           </span>
                         )}
                         {itemFolder && (
-                          <div
-                            className="item-folder-sub"
-                            style={{ color: folderColor(itemFolder) }}
-                          >
-                            <span className="item-folder-dot" aria-hidden="true" />
+                          <div className="item-folder-sub">
+                            <span
+                              className="item-folder-dot"
+                              style={{ color: folderColor(itemFolder) }}
+                              aria-hidden="true"
+                            />
                             <span className="item-folder-sub-name">
                               {itemFolder.name}
                             </span>
@@ -1007,7 +956,7 @@ export default function HomePage() {
                       <button
                         type="button"
                         className={"item-menu" + (isMenuOpen ? " is-open" : "")}
-                        aria-label="More"
+                        aria-label="Clip actions"
                         onClick={(e) => openMenu(e, video.id)}
                       >
                         <DotsIcon />
@@ -1055,12 +1004,21 @@ export default function HomePage() {
                               <button
                                 type="button"
                                 onClick={(e) => {
+                                  setMenuOpenFor(null);
+                                  startEditVideo(e, video);
+                                }}
+                              >
+                                Rename
+                              </button>
+                              <button
+                                type="button"
+                                onClick={(e) => {
                                   e.preventDefault();
                                   e.stopPropagation();
                                   setMenuView("move");
                                 }}
                               >
-                                Move to folder →
+                                Move to folder
                               </button>
                               <button
                                 type="button"
@@ -1084,7 +1042,7 @@ export default function HomePage() {
                                   setMenuView("main");
                                 }}
                               >
-                                ← Back
+                                Back
                               </button>
                               <div className="menu-sep" />
                               {video.folder_id && (
@@ -1096,7 +1054,7 @@ export default function HomePage() {
                                     moveVideo(video.id, null);
                                   }}
                                 >
-                                  Move to root
+                                  Remove from folder
                                 </button>
                               )}
                               {folders
@@ -1137,27 +1095,24 @@ export default function HomePage() {
       <ConfirmDeleteClipModal
         open={!!pendingDelete}
         video={pendingDelete}
-        folder={
-          pendingDelete && pendingDelete.folder_id
-            ? folders.find((f) => f.id === pendingDelete.folder_id) ?? null
-            : null
-        }
         onCancel={() => setPendingDelete(null)}
         onConfirm={confirmDeleteVideo}
       />
     </div>
+    {/* The mobile shell has no Home view, so Home shows all clips there. */}
     <MobileLibrary
-      active={active}
+      active={active.kind === "home" ? { kind: "all" } : active}
       setSection={setSection}
       folders={folders}
       videos={videos}
       jobs={jobs}
       jobsSyncError={jobsSyncError}
-      visibleVideos={visibleVideos}
+      visibleVideos={active.kind === "home" ? videos : visibleVideos}
       recentCount={recentVideos.length}
       bookmarksCount={bookmarksCount}
-      sectionHeader={sectionHeader}
-      totalDurationLabel={totalDurationLabel}
+      sectionTitle={sectionTitle}
+      statusFilter={statusFilter}
+      onStatusFilter={setStatusFilter}
       loading={loading}
       recentlyDeletedId={recentlyDeleted?.id ?? null}
       onCreateFolder={openNewFolder}

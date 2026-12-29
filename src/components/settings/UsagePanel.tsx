@@ -5,7 +5,7 @@ import { supabase } from "@/lib/supabase";
 import type { Video } from "@/lib/types";
 import "./usage.css";
 
-// Token/cost/storage dashboard. Self-contained: it fetches its own usage +
+// Cost and storage summary. Self-contained: it fetches its own usage +
 // storage data, so the Settings modal's Usage tab just renders <UsagePanel />.
 // (Lifted from the former /settings page.)
 
@@ -59,14 +59,11 @@ function usd(n: number): string {
   if (n > 0 && n < 0.01) return `$${n.toFixed(4)}`;
   return `$${n.toFixed(2)}`;
 }
-function num(n: number): string {
-  return Math.round(n).toLocaleString("en-US");
-}
 function duration(seconds: number): string {
   const m = seconds / 60;
-  if (m >= 60) return `${(m / 60).toFixed(1)}h`;
-  if (m >= 1) return `${m.toFixed(1)}m`;
-  return `${Math.round(seconds)}s`;
+  if (m >= 60) return `${(m / 60).toFixed(1)} h`;
+  if (m >= 1) return `${Math.round(m)} min`;
+  return `${Math.round(seconds)} s`;
 }
 function bytes(n: number): string {
   if (!Number.isFinite(n) || n <= 0) return "0 B";
@@ -77,8 +74,12 @@ function bytes(n: number): string {
   return `${Math.max(1, Math.round(n / 1e3))} KB`;
 }
 function monthLabel(key: string): string {
-  const [y, m] = key.split("-");
-  return `${y}.${m}`;
+  const [y, m] = key.split("-").map(Number);
+  if (!y || !m) return key;
+  return new Date(y, m - 1, 1).toLocaleDateString("en-US", {
+    month: "short",
+    year: "numeric",
+  });
 }
 function relTime(iso: string): string {
   const t = new Date(iso).getTime();
@@ -93,23 +94,11 @@ function relTime(iso: string): string {
   return `${d}d ago`;
 }
 
-const PROVIDER_LABEL: Record<string, string> = {
-  openai: "OpenAI",
-  elevenlabs: "ElevenLabs",
-  groq: "Groq",
-};
-
-// Colored dot per provider in the recent-activity table.
-function providerDot(provider: string): string {
-  if (provider === "openai") return "openai";
-  if (provider === "groq") return "groq";
-  return "eleven";
-}
 const KIND_LABEL: Record<string, string> = {
-  translate: "Translate",
-  profile: "Profile",
+  translate: "Translation",
+  profile: "Clip summary",
   phrase_explain: "Phrase explanation",
-  transcribe: "Transcribe",
+  transcribe: "Transcription",
 };
 
 export default function UsagePanel() {
@@ -130,6 +119,7 @@ export default function UsagePanel() {
       }
       setData(json);
     } catch (e) {
+      console.error("usage load failed:", e);
       setError(e instanceof Error ? e.message : String(e));
     } finally {
       setLoading(false);
@@ -167,216 +157,138 @@ export default function UsagePanel() {
     return videos
       .map((v) => ({
         id: v.id,
-        title: v.title || "(untitled)",
+        title: v.title || "Untitled clip",
         bytes: sizes[v.id] ?? 0,
       }))
       .filter((c) => c.bytes > 0)
       .sort((a, b) => b.bytes - a.bytes)
-      .slice(0, 8);
+      .slice(0, 5);
   }, [videos, sizes]);
 
   if (loading) {
-    return <div className="usage"><div className="usage-empty">Loading…</div></div>;
+    return <div className="usage"><p className="usage-note">Loading…</p></div>;
   }
   if (error) {
     return (
       <div className="usage">
-        <div className="usage-empty">
-          Couldn&apos;t load usage · {error}{" "}
+        <p className="usage-note">
+          Could not load usage.{" "}
           <button type="button" className="usage-link" onClick={loadUsage}>
-            Retry
+            Try again
           </button>
-        </div>
+        </p>
       </div>
     );
   }
   if (data?.needsMigration) {
     return (
       <div className="usage">
-        <div className="usage-warn">
-          <div className="usage-warn-title">Usage table not found</div>
-          <div>
-            Run <code>supabase/migrations/006_usage_events.sql</code> in the
-            Supabase SQL Editor, then refresh. Cost is tracked for jobs processed
-            after the migration is applied.
-          </div>
-        </div>
+        <p className="usage-note">Usage tracking is not set up on this account yet.</p>
       </div>
     );
   }
   if (!data) return null;
 
   const { providers } = data;
-  const hasData = data.eventCount > 0;
+  const transcription = [
+    { name: "ElevenLabs", ...providers.elevenlabs },
+    { name: "Groq", ...providers.groq },
+  ].filter((p) => p.calls > 0);
 
   return (
     <div className="usage">
-      {!hasData && (
-        <div className="usage-note">
-          No usage recorded yet. Import or process a clip and your token usage
-          and estimated cost will show up here.
-        </div>
+      {data.eventCount === 0 && (
+        <p className="usage-note">
+          No usage yet. Costs appear here after you add a clip.
+        </p>
       )}
 
-      <div className="usage-cards">
-        <div className="usage-card hero">
-          <div className="usage-card-label">Total spend</div>
-          <div className="usage-card-value">{usd(data.totalCost)}</div>
-          <div className="usage-card-sub">All time</div>
+      <dl className="usage-totals">
+        <div>
+          <dt>This month</dt>
+          <dd>{usd(data.monthCost)}</dd>
         </div>
-        <div className="usage-card">
-          <div className="usage-card-label">This month</div>
-          <div className="usage-card-value">{usd(data.monthCost)}</div>
-          <div className="usage-card-sub">Current calendar month</div>
+        <div>
+          <dt>All time</dt>
+          <dd>{usd(data.totalCost)}</dd>
         </div>
-        <div className="usage-card">
-          <div className="usage-card-label">Total tokens</div>
-          <div className="usage-card-value">{num(data.tokens.total)}</div>
-          <div className="usage-card-sub">
-            Input {num(data.tokens.input)} · Output {num(data.tokens.output)}
-          </div>
+        <div>
+          <dt>Storage</dt>
+          <dd>{bytes(storageTotal)}</dd>
         </div>
-        <div className="usage-card">
-          <div className="usage-card-label">API calls</div>
-          <div className="usage-card-value">{num(data.eventCount)}</div>
-          <div className="usage-card-sub">Billable requests</div>
-        </div>
-        <div className="usage-card">
-          <div className="usage-card-label">Storage used</div>
-          <div className="usage-card-value">{bytes(storageTotal)}</div>
-          <div className="usage-card-sub">Media stored in R2</div>
-        </div>
-      </div>
+      </dl>
 
-      <div className="usage-section-title">By provider</div>
-      <div className="usage-providers">
-        <div className="usage-prov">
-          <div className="usage-prov-head">
-            <span className="usage-dot openai" /> OpenAI · Translation
-          </div>
-          <div className="usage-prov-cost">{usd(providers.openai.cost)}</div>
-          <div className="usage-prov-meta">
-            <span>{num(providers.openai.inputTokens + providers.openai.outputTokens)} tokens</span>
-            <span>{num(providers.openai.calls)} calls</span>
-            <span>gpt-4o-mini</span>
-          </div>
+      <h3 className="usage-section-title">Cost by service</h3>
+      <div className="usage-list">
+        <div className="usage-row">
+          <span className="usage-row-name">Translation</span>
+          <span className="usage-row-meta">OpenAI</span>
+          <span className="usage-row-value">{usd(providers.openai.cost)}</span>
         </div>
-        {/* Transcription is routed per language: Scribe for eng/zh/ja, Groq
-            whisper-large-v3 for the rest. Show each card only when it has
-            spend so a dormant provider isn't a permanent $0.00 row. */}
-        {providers.groq.calls > 0 && (
-          <div className="usage-prov">
-            <div className="usage-prov-head">
-              <span className="usage-dot groq" /> Groq · Transcription
-            </div>
-            <div className="usage-prov-cost">{usd(providers.groq.cost)}</div>
-            <div className="usage-prov-meta">
-              <span>{duration(providers.groq.audioSeconds)} audio</span>
-              <span>{num(providers.groq.calls)} calls</span>
-              <span>whisper-large-v3 (est.)</span>
-            </div>
+        {transcription.map((p) => (
+          <div key={p.name} className="usage-row">
+            <span className="usage-row-name">Transcription</span>
+            <span className="usage-row-meta">
+              {p.name}, {duration(p.audioSeconds)} of audio
+            </span>
+            <span className="usage-row-value">{usd(p.cost)}</span>
           </div>
-        )}
-        {providers.elevenlabs.calls > 0 && (
-          <div className="usage-prov">
-            <div className="usage-prov-head">
-              <span className="usage-dot eleven" /> ElevenLabs · Transcription
-            </div>
-            <div className="usage-prov-cost">{usd(providers.elevenlabs.cost)}</div>
-            <div className="usage-prov-meta">
-              <span>{duration(providers.elevenlabs.audioSeconds)} audio</span>
-              <span>{num(providers.elevenlabs.calls)} calls</span>
-              <span>scribe_v2 (est.)</span>
-            </div>
-          </div>
-        )}
+        ))}
       </div>
 
       {data.byMonth.length > 0 && (
         <>
-          <div className="usage-section-title">By month</div>
-          <div className="usage-months">
-            {(() => {
-              const max = Math.max(...data.byMonth.map((m) => m.cost), 0.0001);
-              return data.byMonth.map((m) => (
-                <div key={m.month} className="usage-month-row">
-                  <span className="usage-month-key">{monthLabel(m.month)}</span>
-                  <span className="usage-month-bar">
-                    <span
-                      className="usage-month-fill"
-                      style={{ width: `${Math.max(3, (m.cost / max) * 100)}%` }}
-                    />
-                  </span>
-                  <span className="usage-month-cost">{usd(m.cost)}</span>
-                </div>
-              ));
-            })()}
-          </div>
-        </>
-      )}
-
-      {largestClips.length > 0 && (
-        <>
-          <div className="usage-section-title">Storage by clip</div>
-          <div className="usage-months">
-            {(() => {
-              const max = Math.max(...largestClips.map((c) => c.bytes), 1);
-              return largestClips.map((c) => (
-                <div key={c.id} className="usage-month-row usage-clip-row">
-                  <span className="usage-month-key usage-clip-name" title={c.title}>
-                    {c.title}
-                  </span>
-                  <span className="usage-month-bar">
-                    <span
-                      className="usage-month-fill"
-                      style={{ width: `${Math.max(3, (c.bytes / max) * 100)}%` }}
-                    />
-                  </span>
-                  <span className="usage-month-cost">{bytes(c.bytes)}</span>
-                </div>
-              ));
-            })()}
-          </div>
-        </>
-      )}
-
-      {data.recent.length > 0 && (
-        <>
-          <div className="usage-section-title">Recent activity</div>
-          <div className="usage-table">
-            <div className="usage-tr usage-th">
-              <span>Clip</span>
-              <span>Type</span>
-              <span className="ta-r">Usage</span>
-              <span className="ta-r">Cost</span>
-              <span className="ta-r">When</span>
-            </div>
-            {data.recent.map((r) => (
-              <div key={r.id} className="usage-tr">
-                <span className="usage-td-label" title={r.label ?? ""}>
-                  {r.label ?? "(deleted clip)"}
-                </span>
-                <span className="usage-td-kind">
-                  <span className={"usage-dot " + providerDot(r.provider)} />
-                  {PROVIDER_LABEL[r.provider] ?? r.provider} · {KIND_LABEL[r.kind] ?? r.kind}
-                </span>
-                <span className="ta-r usage-mono">
-                  {r.provider === "openai" ? `${num(r.totalTokens)} tok` : duration(r.audioSeconds)}
-                </span>
-                <span className="ta-r usage-mono">{usd(r.cost)}</span>
-                <span className="ta-r usage-td-time">{relTime(r.createdAt)}</span>
+          <h3 className="usage-section-title">Cost by month</h3>
+          <div className="usage-list">
+            {data.byMonth.map((m) => (
+              <div key={m.month} className="usage-row">
+                <span className="usage-row-name">{monthLabel(m.month)}</span>
+                <span className="usage-row-value">{usd(m.cost)}</span>
               </div>
             ))}
           </div>
         </>
       )}
 
-      <div className="usage-disclaimer">
-        Costs are estimates based on the rates configured in code (OpenAI
-        gpt-4o-mini, ElevenLabs Scribe). Check each provider&apos;s dashboard for
-        exact billing. Rates can be edited in{" "}
-        <code>web/src/lib/usage.ts</code>.
-      </div>
+      {largestClips.length > 0 && (
+        <>
+          <h3 className="usage-section-title">Largest clips</h3>
+          <div className="usage-list">
+            {largestClips.map((c) => (
+              <div key={c.id} className="usage-row">
+                <span className="usage-row-name" title={c.title}>
+                  {c.title}
+                </span>
+                <span className="usage-row-value">{bytes(c.bytes)}</span>
+              </div>
+            ))}
+          </div>
+        </>
+      )}
+
+      {data.recent.length > 0 && (
+        <>
+          <h3 className="usage-section-title">Recent activity</h3>
+          <div className="usage-list">
+            {data.recent.map((r) => (
+              <div key={r.id} className="usage-row">
+                <span className="usage-row-name" title={r.label ?? ""}>
+                  {r.label ?? "Deleted clip"}
+                </span>
+                <span className="usage-row-meta">
+                  {KIND_LABEL[r.kind] ?? r.kind}, {relTime(r.createdAt)}
+                </span>
+                <span className="usage-row-value">{usd(r.cost)}</span>
+              </div>
+            ))}
+          </div>
+        </>
+      )}
+
+      <p className="usage-disclaimer">
+        Costs are estimates. Check each provider&apos;s dashboard for exact
+        billing.
+      </p>
     </div>
   );
 }

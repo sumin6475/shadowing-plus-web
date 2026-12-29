@@ -5,6 +5,7 @@ import Link from "next/link";
 import type { Folder, PracticeStatus, Video, Job } from "@/lib/types";
 import { folderColor } from "@/lib/folder-color";
 import { clipKind } from "@/lib/clip-kind";
+import { formatDuration } from "@/lib/format-duration";
 import { useUpload } from "@/lib/useUpload";
 import MobileJobCard from "./MobileJobCard";
 import MobileStatusBadge from "./MobileStatusBadge";
@@ -18,7 +19,6 @@ import {
   HamburgerIcon,
   PlayIcon,
   PlusIcon,
-  SearchIcon,
   UploadIcon,
 } from "./Icons";
 
@@ -32,8 +32,9 @@ interface Props {
   visibleVideos: Video[];
   recentCount: number;
   bookmarksCount: number;
-  sectionHeader: { title: string; sub: string; label: string };
-  totalDurationLabel: string;
+  sectionTitle: string;
+  statusFilter: StatusFilter;
+  onStatusFilter: (next: StatusFilter) => void;
   loading: boolean;
   recentlyDeletedId: string | null;
   onCreateFolder: () => void;
@@ -43,12 +44,7 @@ interface Props {
   onDeleteVideo: (video: Video) => void;
 }
 
-function formatDuration(seconds: number | null): string {
-  if (!seconds || !Number.isFinite(seconds)) return "--:--";
-  const m = Math.floor(seconds / 60);
-  const s = Math.floor(seconds % 60);
-  return `${m}:${s.toString().padStart(2, "0")}`;
-}
+type StatusFilter = "all" | "focusing" | "done";
 
 export default function MobileLibrary({
   active,
@@ -60,8 +56,9 @@ export default function MobileLibrary({
   visibleVideos,
   recentCount,
   bookmarksCount,
-  sectionHeader,
-  totalDurationLabel,
+  sectionTitle,
+  statusFilter,
+  onStatusFilter,
   loading,
   recentlyDeletedId,
   onCreateFolder,
@@ -71,9 +68,6 @@ export default function MobileLibrary({
   onDeleteVideo,
 }: Props) {
   const [drawer, setDrawer] = useState(false);
-  const [statusFilter, setStatusFilter] = useState<"all" | "focusing" | "done">(
-    "focusing",
-  );
   const [sheetTarget, setSheetTarget] = useState<{
     id: string;
     title: string;
@@ -166,12 +160,9 @@ export default function MobileLibrary({
         </button>
         <div className="m-bar-spacer">
           <div className="m-bar-title">
-            Studio Library
+            Shadowing Plus
           </div>
         </div>
-        <button type="button" className="m-icon-btn" aria-label="Search">
-          <SearchIcon />
-        </button>
         <button
           type="button"
           className="m-icon-btn"
@@ -224,10 +215,7 @@ export default function MobileLibrary({
         </div>
 
         {/* Page header */}
-        <div>
-          <h1 className="m-page-title">{sectionHeader.title}</h1>
-          <p className="m-page-sub">{sectionHeader.sub}</p>
-        </div>
+        <h1 className="m-page-title">{sectionTitle}</h1>
 
         {/* Dropzone — opens the mobile file input */}
         <button
@@ -239,11 +227,11 @@ export default function MobileLibrary({
           <span className="m-dropzone-icon"><UploadIcon /></span>
           <span className="m-dropzone-body">
             <span className="m-dropzone-title">
-              {uploading ? "Uploading…" : "Drop a video or audio file"}
+              {uploading ? "Uploading…" : "Add a video or audio file"}
             </span>
-            <span className="m-dropzone-sub">
-              {uploadError ?? "MP4 · MP3 · WAV · M4A · MOV"}
-            </span>
+            {uploadError && (
+              <span className="m-dropzone-sub">{uploadError}</span>
+            )}
           </span>
         </button>
 
@@ -263,21 +251,13 @@ export default function MobileLibrary({
 
         {/* Clips list */}
         <section style={{ display: "flex", flexDirection: "column", gap: 12 }}>
-          <div className="m-section-head">
-            <div className="m-section-title">{sectionHeader.label}</div>
-            <div className="m-section-meta">
-              {liveVisibleVideos.length} {liveVisibleVideos.length === 1 ? "clip" : "clips"}
-              {totalDurationLabel ? ` · ${totalDurationLabel}` : ""}
-            </div>
-          </div>
-
           {liveVisibleVideos.length > 0 && (
-            <div className="m-status-seg" role="tablist" aria-label="Practice status filter">
+            <div className="m-status-seg" role="tablist" aria-label="Filter by status">
               {(
                 [
+                  { key: "focusing", label: "Focusing" },
+                  { key: "done", label: "Completed" },
                   { key: "all", label: "All" },
-                  { key: "focusing", label: "Focusing", dot: "focusing" },
-                  { key: "done", label: "Completed", dot: "done" },
                 ] as const
               ).map((seg) => (
                 <button
@@ -286,11 +266,8 @@ export default function MobileLibrary({
                   className={statusFilter === seg.key ? "active" : ""}
                   role="tab"
                   aria-selected={statusFilter === seg.key}
-                  onClick={() => setStatusFilter(seg.key)}
+                  onClick={() => onStatusFilter(seg.key)}
                 >
-                  {"dot" in seg && (
-                    <span className={"m-seg-dot " + seg.dot} aria-hidden="true" />
-                  )}
                   <span>{seg.label}</span>
                   <span className="m-seg-count">{statusCounts[seg.key]}</span>
                 </button>
@@ -301,17 +278,23 @@ export default function MobileLibrary({
           {loading ? (
             <div className="m-empty">Loading…</div>
           ) : liveVisibleVideos.length === 0 ? (
-            <div className="m-empty">No clips yet. Drop a file above.</div>
+            <div className="m-empty">
+              {liveVideos.length === 0
+                ? "No clips yet. Add a video or audio file to start."
+                : "No clips here."}
+            </div>
           ) : shownVideos.length === 0 ? (
-            <div className="m-filter-empty">
-              <div className="m-filter-empty-title">
-                {statusFilter === "focusing"
-                  ? "Nothing in focus here"
-                  : "No completed clips here"}
-              </div>
-              <div className="m-filter-empty-sub">
-                Tap a clip&apos;s status badge to change it.
-              </div>
+            <div className="m-empty">
+              {statusFilter === "focusing"
+                ? "No clips marked Focusing."
+                : "No clips marked Completed."}{" "}
+              <button
+                type="button"
+                className="m-link-btn"
+                onClick={() => onStatusFilter("all")}
+              >
+                Show all clips
+              </button>
             </div>
           ) : (
             <div className="m-list">
@@ -342,7 +325,6 @@ export default function MobileLibrary({
                             <span style={{ color: "var(--text-3)" }}>{itemFolder.name}</span>
                           </span>
                         )}
-                        {itemFolder && <span>·</span>}
                         <span>{formatDuration(video.duration)}</span>
                       </span>
                     </span>

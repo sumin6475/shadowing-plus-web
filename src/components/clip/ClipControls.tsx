@@ -86,10 +86,8 @@ function SpeedMenu({
       </button>
       {open && (
         <div className="speed-menu" role="listbox">
-          <div className="speed-menu-head">Speed</div>
           {speeds.map((s) => {
             const isActive = Math.abs(s - speed) < 0.001;
-            const isNormal = Math.abs(s - 1.0) < 0.001;
             return (
               <button
                 key={s}
@@ -119,7 +117,6 @@ function SpeedMenu({
                   ) : null}
                 </span>
                 <span className="speed-opt-val">{formatSpeed(s)}</span>
-                {isNormal && <span className="speed-opt-tag">Normal</span>}
               </button>
             );
           })}
@@ -151,17 +148,34 @@ export default function ClipControls({
   return (
     <div className="controls">
       <div className="control-bar" role="toolbar">
-        <button type="button" className="ctl" onClick={onPrev}>
+        <button
+          type="button"
+          className="ctl ctl-icon"
+          onClick={onPrev}
+          title="Previous line (A)"
+          aria-label="Previous line"
+          aria-keyshortcuts="A"
+        >
           <PrevIcon />
-          <span className="key">A</span>
         </button>
-        <button type="button" className="ctl primary" onClick={onReplay}>
+        <button
+          type="button"
+          className="ctl primary"
+          onClick={onReplay}
+          title="Play this line again (S)"
+          aria-keyshortcuts="S"
+        >
           <ReplayIcon />
-          <span>Shadow line</span>
-          <span className="key">S</span>
+          <span>Replay line</span>
         </button>
-        <button type="button" className="ctl" onClick={onNext}>
-          <span className="key">D</span>
+        <button
+          type="button"
+          className="ctl ctl-icon"
+          onClick={onNext}
+          title="Next line (D)"
+          aria-label="Next line"
+          aria-keyshortcuts="D"
+        >
           <NextIcon />
         </button>
 
@@ -171,26 +185,31 @@ export default function ClipControls({
           type="button"
           className={"ctl toggle" + (showTranslation ? " active" : "")}
           onClick={onToggleTranslation}
+          aria-pressed={showTranslation}
+          title={(showTranslation ? "Hide the translation" : "Show the translation") + " (T)"}
+          aria-keyshortcuts="T"
         >
-          <span>Trans</span>
-          <span className="key">T</span>
+          Translation
         </button>
         <button
           type="button"
           className={"ctl toggle" + (abActive ? " active" : "")}
           onClick={onToggleAB}
+          aria-pressed={abActive}
+          title="Repeat a section: press once at the start and once at the end (R)"
+          aria-keyshortcuts="R"
         >
-          <span>A–B</span>
-          <span className="key">R</span>
+          A–B repeat
         </button>
         <button
           type="button"
           className={"ctl toggle" + (loopMode !== "off" ? " active" : "")}
           onClick={onToggleLoop}
-          title="Loop: off → whole clip → current sentence"
+          aria-pressed={loopMode !== "off"}
+          title="Loop the clip, then the current line, then off (L)"
+          aria-keyshortcuts="L"
         >
-          <span>{loopMode === "sentence" ? "Loop line" : "Loop"}</span>
-          <span className="key">L</span>
+          {loopMode === "sentence" ? "Loop line" : loopMode === "off" ? "Loop" : "Loop clip"}
         </button>
 
         <div className="ctl-sep" />
@@ -226,13 +245,6 @@ export default function ClipControls({
       </div>
 
       {recordError ? <div className="rec-error">{recordError}</div> : null}
-
-      <div className="shortcuts">
-        <span><b>Space</b> Play / Pause</span>
-        <span><b>← →</b> Skip 3s</span>
-        <span><b>R</b> AB Repeat</span>
-        <span><b>L</b> Loop clip / line</span>
-      </div>
     </div>
   );
 }

@@ -12,7 +12,7 @@ import {
 } from "@/lib/weak-points";
 
 const MIGRATION_HINT =
-  "Couldn't save. Apply supabase/migrations/022_weak_points.sql in the Supabase SQL Editor.";
+  "Weak points are not set up on this account yet.";
 
 function isMissingTable(message: string): boolean {
   return /weak_points|schema cache|does not exist/i.test(message);

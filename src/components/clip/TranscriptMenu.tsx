@@ -94,13 +94,13 @@ export default function TranscriptMenu({
       <button
         ref={btnRef}
         type="button"
-        title="Download transcript"
-        aria-label="Download transcript"
+        title="Transcript options"
+        aria-label="Transcript options"
         aria-haspopup="menu"
         aria-expanded={open}
         onClick={() => setOpen((v) => !v)}
       >
-        {variant === "mobile" ? "Export" : <DotsIcon />}
+        {variant === "mobile" ? "Options" : <DotsIcon />}
       </button>
       {open && coords && (
         <div
@@ -109,10 +109,19 @@ export default function TranscriptMenu({
           style={{ top: coords.top, right: coords.right }}
         >
           <button type="button" role="menuitem" onClick={downloadMarkdown}>
-            Markdown
+            Download as Markdown
           </button>
           <button type="button" role="menuitem" onClick={printPdf}>
-            PDF
+            Print or save as PDF
+          </button>
+          <button
+            type="button"
+            role="menuitemcheckbox"
+            aria-checked={englishOnly}
+            className={englishOnly ? "is-active" : ""}
+            onClick={() => onEnglishOnlyChange(!englishOnly)}
+          >
+            Leave out the translation
           </button>
           {onRetranslate ? (
             <button
@@ -124,18 +133,9 @@ export default function TranscriptMenu({
                 onRetranslate();
               }}
             >
-              {retranslating ? "Retranslating…" : "Retranslate"}
+              {retranslating ? "Translating…" : "Translate again"}
             </button>
           ) : null}
-          <button
-            type="button"
-            role="menuitemcheckbox"
-            aria-checked={englishOnly}
-            className={englishOnly ? "is-active" : ""}
-            onClick={() => onEnglishOnlyChange(!englishOnly)}
-          >
-            English only
-          </button>
         </div>
       )}
     </div>

@@ -82,14 +82,18 @@ export default function Transcript({
   }, [searchOpen]);
 
   const filtered = query.trim().length > 0 || bookmarksOnly;
-  const countLabel = filtered
-    ? `${visible.length} of ${segments.length} lines`
-    : `${segments.length} lines`;
 
   return (
     <aside className="transcript">
       <div className="transcript-head">
-        <div className="transcript-title">Transcript · {countLabel}</div>
+        <div className="transcript-title">
+          Transcript
+          {filtered && (
+            <span className="transcript-count">
+              {visible.length} of {segments.length} lines
+            </span>
+          )}
+        </div>
         <div className="transcript-actions">
           <button
             type="button"
@@ -136,7 +140,7 @@ export default function Transcript({
                 else setSearchOpen(false);
               }
             }}
-            placeholder="Search text or translation"
+            placeholder="Search the transcript"
             aria-label="Search transcript"
           />
           {query ? (

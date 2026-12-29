@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { createPortal } from "react-dom";
 import { supabase } from "@/lib/supabase";
 import "./feedback.css";
 
@@ -38,13 +39,22 @@ export default function FeedbackModal({
     });
     setBusy(false);
     if (error) {
-      setError("Couldn't send — please try again.");
+      console.warn("feedback insert failed:", error.message);
+      setError("Could not send your feedback. Try again.");
       return;
     }
     setSent(true);
   }
 
-  return (
+  // Rendered at the app root, not inside the sidebar: the sidebar is its own
+  // stacking context, so a dialog inside it would paint under the clip rows.
+  const root =
+    typeof document === "undefined"
+      ? null
+      : (document.querySelector(".home-app") ?? document.body);
+  if (!root) return null;
+
+  return createPortal(
     <div className="fb-backdrop" onClick={onClose}>
       <div
         className="fb-modal"
@@ -55,10 +65,8 @@ export default function FeedbackModal({
       >
         {sent ? (
           <div className="fb-done">
-            <div className="fb-title">Thanks for the feedback 🙏</div>
-            <p className="fb-sub">
-              It goes straight to the person building Shadowing+.
-            </p>
+            <div className="fb-title">Feedback sent</div>
+            <p className="fb-sub">Thank you.</p>
             <div className="fb-actions">
               <button type="button" className="fb-send" onClick={onClose}>
                 Close
@@ -67,15 +75,15 @@ export default function FeedbackModal({
           </div>
         ) : (
           <>
-            <div className="fb-title">Send feedback</div>
-            <p className="fb-sub">
-              Bugs, ideas, anything — it shapes what gets built next.
-            </p>
+            <label className="fb-title" htmlFor="fb-message">
+              Send feedback
+            </label>
             <textarea
+              id="fb-message"
               className="fb-text"
               value={message}
               onChange={(e) => setMessage(e.target.value)}
-              placeholder="What's working, what's not…"
+              placeholder="Describe a bug or an idea"
               rows={5}
               autoFocus
             />
@@ -90,12 +98,13 @@ export default function FeedbackModal({
                 onClick={submit}
                 disabled={busy || !message.trim()}
               >
-                {busy ? "Sending…" : "Send"}
+                {busy ? "Sending…" : "Send feedback"}
               </button>
             </div>
           </>
         )}
       </div>
-    </div>
+    </div>,
+    root,
   );
 }

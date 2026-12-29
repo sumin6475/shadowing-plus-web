@@ -252,22 +252,12 @@
   font-weight: 600;
 }
 
-.set-profile-id {
-  min-width: 0;
-}
-
 .set-profile-email {
   font-size: 15px;
   font-weight: 500;
   color: var(--text);
   overflow: hidden;
   text-overflow: ellipsis;
-}
-
-.set-profile-sub {
-  font-size: 13px;
-  color: var(--text-3);
-  margin-top: 2px;
 }
 
 /* Shared field primitives */
@@ -289,18 +279,6 @@
   color: var(--text-3);
   margin-bottom: 8px;
   line-height: 1.45;
-}
-
-.set-field-value {
-  margin: 0;
-  font-size: 14px;
-  font-weight: 500;
-  color: var(--text-2);
-  padding: 9px 11px;
-  max-width: 320px;
-  border-radius: 9px;
-  border: 1px solid var(--hairline);
-  background: var(--surface-2);
 }
 
 .set-select {
@@ -329,7 +307,7 @@
   background: var(--surface);
 }
 
-.set-danger-btn {
+.set-btn {
   align-self: flex-start;
   display: inline-flex;
   align-items: center;
@@ -338,30 +316,19 @@
   border-radius: var(--radius-sm);
   font-size: 14px;
   font-weight: 500;
-  color: oklch(0.55 0.18 28);
-  border: 1px solid oklch(0.82 0.07 28);
-  background: transparent;
-  transition: background 0.1s, border-color 0.1s;
+  color: var(--text);
+  border: 1px solid var(--hairline);
+  background: var(--surface);
+  transition: background 0.1s;
 }
 
-.set-danger-btn:hover {
-  background: oklch(0.965 0.03 28);
-  border-color: oklch(0.75 0.1 28);
+.set-btn:hover {
+  background: var(--surface-2);
 }
 
-.set-danger-btn:disabled {
+.set-btn:disabled {
   opacity: 0.6;
   cursor: default;
-}
-
-[data-theme="dark"] .set-danger-btn {
-  color: oklch(0.74 0.16 28);
-  border-color: oklch(0.42 0.1 28);
-}
-
-[data-theme="dark"] .set-danger-btn:hover {
-  background: oklch(0.3 0.06 28);
-  border-color: oklch(0.5 0.12 28);
 }
 
 .set-primary-btn {
@@ -416,40 +383,14 @@
   display: inline-flex;
   align-items: center;
   gap: 6px;
-  margin: 0;
   font-size: 13px;
-  font-weight: 500;
-  color: oklch(0.55 0.11 155);
-  opacity: 0;
-  transform: translateY(-2px);
-  transition: opacity 0.15s, transform 0.15s;
-}
-
-.set-saved.show {
-  opacity: 1;
-  transform: translateY(0);
-}
-
-[data-theme="dark"] .set-saved {
-  color: oklch(0.72 0.12 155);
+  color: var(--text-3);
 }
 
 .set-save-row {
   display: flex;
   align-items: center;
   gap: 14px;
-  margin-top: 2px;
-}
-
-.set-note {
-  margin: 0;
-  font-size: 12.5px;
-  line-height: 1.5;
-  color: var(--text-3);
-  padding: 10px 12px;
-  border-radius: var(--radius-sm);
-  background: var(--surface-2);
-  border: 1px solid var(--hairline-soft);
 }
 
 /* Mobile: full-screen sheet instead of a centered card */

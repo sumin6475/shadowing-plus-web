@@ -2,22 +2,7 @@
 
 import { useState } from "react";
 import type { Job, StageName } from "@/lib/types";
-
-const STAGE_LABELS: Record<StageName, string> = {
-  extract: "Extracting audio",
-  transcribe: "Transcribing",
-  postprocess: "Cleaning up segments",
-  translate: "Translating",
-  persist: "Saving",
-};
-
-const STAGES: StageName[] = [
-  "extract",
-  "transcribe",
-  "postprocess",
-  "translate",
-  "persist",
-];
+import { jobStageLabel } from "@/lib/job-stage-label";
 
 interface Props {
   job: Job;
@@ -31,13 +16,7 @@ export default function JobCard({ job, onChanged }: Props) {
   const isReady = job.status === "ready";
   const isRunning = !isFailed && !isReady && job.status !== "pending";
 
-  const stageLabel = job.current_stage
-    ? STAGE_LABELS[job.current_stage]
-    : isReady
-      ? "Ready"
-      : "Queued";
-
-  const currentIdx = job.current_stage ? STAGES.indexOf(job.current_stage) : -1;
+  const stageLabel = jobStageLabel(job);
 
   async function retry(stage: StageName) {
     setBusy(stage);
@@ -54,7 +33,7 @@ export default function JobCard({ job, onChanged }: Props) {
   }
 
   async function remove() {
-    if (!confirm(`Delete job "${job.title}"? Source file will be removed too.`)) {
+    if (!confirm(`Remove "${job.title}"? The uploaded file is deleted too.`)) {
       return;
     }
     setBusy("delete");
@@ -67,76 +46,43 @@ export default function JobCard({ job, onChanged }: Props) {
   }
 
   const fillCls =
-    "job-progress-fill" +
-    (isFailed ? " is-failed" : isReady ? " is-ready" : isRunning ? " is-running" : "");
-  const fillWidth = isFailed ? Math.max(job.progress, 10) : job.progress;
+    "job-progress-fill" + (isReady ? " is-ready" : isRunning ? " is-running" : "");
 
   return (
     <div className="job-card">
       <div className="job-card-head">
         <div style={{ minWidth: 0, flex: 1 }}>
           <div className="job-title">{job.title}</div>
-          <div className="job-stage">{stageLabel}</div>
+          <div className={"job-stage" + (isFailed ? " is-failed" : "")}>
+            {stageLabel}
+          </div>
         </div>
+        {isFailed && job.current_stage && (
+          <button
+            type="button"
+            className="btn"
+            onClick={() => retry(job.current_stage!)}
+            disabled={busy !== null}
+          >
+            {busy === job.current_stage ? "Trying again…" : "Try again"}
+          </button>
+        )}
         <button
           type="button"
           className="job-remove"
           onClick={remove}
           disabled={busy !== null}
         >
-          {busy === "delete" ? "…" : "Remove"}
+          {busy === "delete" ? "Removing…" : "Remove"}
         </button>
       </div>
 
-      <div className="job-progress">
-        <div className={fillCls} style={{ width: `${fillWidth}%` }} />
-      </div>
-
-      <div className="stage-chips">
-        {STAGES.map((s) => {
-          const sIdx = STAGES.indexOf(s);
-          const done = isReady || sIdx < currentIdx;
-          const active = !isFailed && !isReady && sIdx === currentIdx;
-          const failedHere = isFailed && sIdx === currentIdx;
-          let cls = "stage-chip";
-          if (failedHere) cls += " is-failed";
-          else if (active) cls += " is-active";
-          else if (done) cls += " is-done";
-          return (
-            <span key={s} className={cls}>
-              {s}
-            </span>
-          );
-        })}
-      </div>
-
-      {isFailed && job.current_stage && (
-        <>
-          <div className="job-error">{job.error}</div>
-          <div className="job-actions">
-            <button
-              type="button"
-              className="btn primary"
-              onClick={() => retry(job.current_stage!)}
-              disabled={busy !== null}
-            >
-              {busy === job.current_stage
-                ? "Retrying…"
-                : `Retry "${job.current_stage}"`}
-            </button>
-            {STAGES.filter((s) => s !== job.current_stage).map((s) => (
-              <button
-                key={s}
-                type="button"
-                className="btn"
-                onClick={() => retry(s)}
-                disabled={busy !== null}
-              >
-                from {s}
-              </button>
-            ))}
-          </div>
-        </>
+      {isFailed ? (
+        job.error && <div className="job-error">{job.error}</div>
+      ) : (
+        <div className="job-progress">
+          <div className={fillCls} style={{ width: `${job.progress}%` }} />
+        </div>
       )}
     </div>
   );

@@ -7,7 +7,8 @@ import SettingsModal from "@/components/settings/SettingsModal";
 
 export type MobileTab = "library" | "bookmarks" | "practice" | "settings";
 
-export default function MobileTabBar({ active }: { active: MobileTab }) {
+// `active` is null on pages that have no tab of their own.
+export default function MobileTabBar({ active }: { active: MobileTab | null }) {
   // Settings is now a modal (not a route). The last tab opens it directly —
   // the modal's Profile tab holds sign-out. prefetch={false}: this bar lives in
   // the display:none-on-desktop `.m-app` shell, so default prefetching pulls

@@ -75,8 +75,7 @@ export default function MobileClipSheet({
 
         {step === "menu" && (
           <>
-            <div className="m-sheet-title">Clip</div>
-            {target && <div className="m-sheet-sub">{target.title}</div>}
+            <div className="m-sheet-title">{target?.title ?? "Clip"}</div>
             <div className="m-sheet-opts">
               <button
                 type="button"
@@ -88,22 +87,18 @@ export default function MobileClipSheet({
                 </span>
                 <span className="m-sheet-opt-text">
                   <span className="m-sheet-opt-label">Rename</span>
-                  <span className="m-sheet-opt-desc">Change the clip title</span>
                 </span>
               </button>
               <button
                 type="button"
-                className="m-sheet-opt danger"
+                className="m-sheet-opt"
                 onClick={() => setStep("confirm-delete")}
               >
-                <span className="m-sheet-opt-glyph danger">
+                <span className="m-sheet-opt-glyph none">
                   <TrashIcon />
                 </span>
                 <span className="m-sheet-opt-text">
                   <span className="m-sheet-opt-label">Delete clip</span>
-                  <span className="m-sheet-opt-desc">
-                    Removes the clip, transcript &amp; bookmarks
-                  </span>
                 </span>
               </button>
             </div>
@@ -149,11 +144,12 @@ export default function MobileClipSheet({
 
         {step === "confirm-delete" && (
           <>
-            <div className="m-sheet-title">Delete clip?</div>
-            {target && <div className="m-sheet-sub">{target.title}</div>}
+            <div className="m-sheet-title">
+              Delete “{target?.title ?? "this clip"}”?
+            </div>
             <p className="m-sheet-warn">
-              This removes the clip and everything you&apos;ve built around it —
-              the transcript, bookmarks, and practice progress.
+              This also deletes its transcript, bookmarks, notes and practice
+              progress.
             </p>
             <div className="m-sheet-actions">
               <button

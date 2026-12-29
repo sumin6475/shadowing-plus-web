@@ -10,9 +10,9 @@ import {
   InboxIcon,
   LibraryIcon,
   PlusIcon,
-  SearchIcon,
   StarIcon,
 } from "./Icons";
+import { PhraseIcon } from "@/components/home/Icons";
 
 interface Props {
   open: boolean;
@@ -80,7 +80,7 @@ export default function MobileDrawer({
       >
         <div className="m-drawer-head">
           <div className="m-drawer-brand">
-            Studio Library
+            Shadowing Plus
           </div>
           <button
             type="button"
@@ -92,13 +92,7 @@ export default function MobileDrawer({
           </button>
         </div>
 
-        <div className="m-search">
-          <span className="m-search-icon"><SearchIcon /></span>
-          <input type="search" placeholder="Search clips, folders…" />
-        </div>
-
         <div className="m-drawer-section">
-          <div className="m-drawer-head-row">Library</div>
           <button
             type="button"
             className={"m-drawer-item" + (active.kind === "all" ? " active" : "")}
@@ -121,6 +115,10 @@ export default function MobileDrawer({
             <span className="m-drawer-icon"><BookmarkIcon /></span>
             Bookmarks
             <span className="m-drawer-count">{bookmarksCount}</span>
+          </a>
+          <a className="m-drawer-item" href="/phrases" onClick={onClose}>
+            <span className="m-drawer-icon"><PhraseIcon /></span>
+            Phrase Bank
           </a>
           <a className="m-drawer-item" href="/focus" onClick={onClose}>
             <span className="m-drawer-icon"><StarIcon /></span>
@@ -158,7 +156,7 @@ export default function MobileDrawer({
           ))}
           {folders.length === 0 && (
             <p style={{ padding: "8px 12px", color: "var(--text-4)", fontSize: 12 }}>
-              No folders yet
+              No folders yet.
             </p>
           )}
         </div>

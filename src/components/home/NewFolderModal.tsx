@@ -86,12 +86,7 @@ export default function NewFolderModal({
         aria-labelledby="nf-title"
       >
         <header className="nf-head">
-          <div>
-            <h2 id="nf-title" className="nf-title">New folder</h2>
-            <p className="nf-sub">
-              Group your clips by show, topic, or skill level.
-            </p>
-          </div>
+          <h2 id="nf-title" className="nf-title">New folder</h2>
           <button
             type="button"
             className="nf-close"
@@ -114,23 +109,13 @@ export default function NewFolderModal({
         </header>
 
         <div className="nf-body">
-          <div className="nf-preview">
-            <span className="nf-preview-dot" style={{ color }} />
-            <span className="nf-preview-name">
-              {trimmed || (
-                <em className="nf-preview-empty">Untitled folder</em>
-              )}
-            </span>
-            <span className="nf-preview-count">0</span>
-          </div>
-
           <label className="nf-field">
             <span className="nf-label">Name</span>
             <input
               ref={inputRef}
               className="nf-input"
               type="text"
-              placeholder="e.g. The Office, Pronunciation drills"
+              placeholder="Folder name"
               value={name}
               maxLength={MAX_NAME}
               onChange={(e) => setName(e.target.value)}
@@ -141,17 +126,11 @@ export default function NewFolderModal({
                 }
               }}
             />
-            <div className="nf-field-foot">
-              {dupe ? (
-                <span className="nf-error">
-                  A folder with this name already exists.
-                </span>
-              ) : (
-                <span className="nf-hint">
-                  {trimmed.length}/{MAX_NAME}
-                </span>
-              )}
-            </div>
+            {dupe && (
+              <span className="nf-error">
+                A folder with this name already exists.
+              </span>
+            )}
           </label>
 
           <div className="nf-field">
@@ -179,9 +158,6 @@ export default function NewFolderModal({
         </div>
 
         <footer className="nf-foot">
-          <span className="nf-foot-hint">
-            <kbd>Esc</kbd> to cancel · <kbd>↵</kbd> to create
-          </span>
           <div className="nf-foot-actions">
             <button type="button" className="btn ghost" onClick={onCancel}>
               Cancel

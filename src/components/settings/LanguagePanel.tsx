@@ -30,21 +30,19 @@ export default function LanguagePanel() {
   const [translation, setTranslation] = useState<string>(() =>
     readPref(TRANSLATION_KEY, TRANSLATION_LANGUAGE),
   );
-  const [base, setBase] = useState(() => translation);
   const [saved, setSaved] = useState(false);
   const savedTimer = useRef<number | undefined>(undefined);
 
   useEffect(() => () => window.clearTimeout(savedTimer.current), []);
 
-  const dirty = translation !== base;
-
-  function save() {
+  // The choice is saved as soon as it changes, so there is no Save button.
+  function choose(next: string) {
+    setTranslation(next);
     try {
-      localStorage.setItem(TRANSLATION_KEY, translation);
+      localStorage.setItem(TRANSLATION_KEY, next);
     } catch {
       /* ignore */
     }
-    setBase(translation);
     setSaved(true);
     window.clearTimeout(savedTimer.current);
     savedTimer.current = window.setTimeout(() => setSaved(false), 2200);
@@ -53,11 +51,8 @@ export default function LanguagePanel() {
   return (
     <div className="set-panel">
       <div className="set-field">
-        <label className="set-field-label">Audio language</label>
-        <p className="set-field-help">
-          Clips are transcribed in English. Shadowing+ is for learning English.
-        </p>
-        <p className="set-field-value">English</p>
+        <div className="set-field-label">Audio language</div>
+        <p className="set-field-help">English. Clips are transcribed as English.</p>
       </div>
 
       <div className="set-field">
@@ -65,43 +60,31 @@ export default function LanguagePanel() {
           Translation language
         </label>
         <p className="set-field-help">
-          Your language — line translations and phrase explanations use this.
+          Used for line translations and phrase explanations in new clips.
+          Existing clips keep their language.
         </p>
-        <select
-          id="translation-lang"
-          className="set-select"
-          value={translation}
-          onChange={(e) => {
-            setTranslation(e.target.value);
-            setSaved(false);
-          }}
-        >
-          {TRANSLATION_OPTIONS.map((o) => (
-            <option key={o} value={o}>
-              {o}
-            </option>
-          ))}
-        </select>
-      </div>
-
-      <div className="set-save-row">
-        <button
-          type="button"
-          className="set-primary-btn"
-          onClick={save}
-          disabled={!dirty}
-        >
-          Save changes
-        </button>
-        <div className={"set-saved" + (saved ? " show" : "")}>
-          <CheckIcon /> Saved
+        <div className="set-save-row">
+          <select
+            id="translation-lang"
+            className="set-select"
+            value={translation}
+            onChange={(e) => choose(e.target.value)}
+          >
+            {TRANSLATION_OPTIONS.map((o) => (
+              <option key={o} value={o}>
+                {o}
+              </option>
+            ))}
+          </select>
+          <div className={"set-saved" + (saved ? " show" : "")} role="status">
+            {saved ? (
+              <>
+                <CheckIcon /> Saved
+              </>
+            ) : null}
+          </div>
         </div>
       </div>
-
-      <p className="set-note">
-        Saved as your default for new clips. Existing clips keep the translation
-        language they were made with.
-      </p>
     </div>
   );
 }

@@ -1,7 +1,8 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { DotsIcon, DrillIcon, NoteIcon, PauseIcon, PlayIcon } from "./Icons";
+import { TrashIcon } from "@/components/home/Icons";
+import { NoteIcon, PauseIcon, PlayIcon } from "./Icons";
 
 function formatTime(s: number): string {
   if (!Number.isFinite(s) || s < 0) return "0:00";
@@ -19,8 +20,6 @@ export interface BookmarkItemData {
   note: string | null;
   startTime: number;
   endTime: number;
-  /** Pretty "x ago" string. */
-  date: string;
 }
 
 interface Props {
@@ -66,27 +65,18 @@ export default function BookmarkItem({
         {bm.translation ? <div className="bm-ko">{bm.translation}</div> : null}
         {bm.note ? (
           <div className="bm-note">
-            <NoteIcon /> {bm.note}
+            <NoteIcon />
+            {bm.note}
           </div>
         ) : null}
       </div>
       <div className="bm-side" onClick={(e) => e.stopPropagation()}>
-        <span className="bm-date">{bm.date}</span>
         <div className="bm-actions">
           <button
             type="button"
-            className="bm-action"
-            title="Shadow drill (coming soon)"
-            aria-label="Shadow drill"
-            disabled
-          >
-            <DrillIcon />
-          </button>
-          <button
-            type="button"
-            className={"bm-action primary" + (playing ? " is-playing" : "")}
-            title={playing ? "Pause" : "Play from here"}
-            aria-label={playing ? "Pause" : "Play from here"}
+            className={"bm-action" + (playing ? " is-playing" : "")}
+            title={playing ? "Pause" : "Play this sentence"}
+            aria-label={playing ? "Pause" : "Play this sentence"}
             onClick={(e) => {
               e.stopPropagation();
               onPlay();
@@ -104,7 +94,7 @@ export default function BookmarkItem({
               if (confirm("Remove this bookmark?")) onRemove();
             }}
           >
-            <DotsIcon />
+            <TrashIcon />
           </button>
         </div>
       </div>

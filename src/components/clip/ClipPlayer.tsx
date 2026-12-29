@@ -60,20 +60,24 @@ export default function ClipPlayer({
     <div className={"player" + (showVideoEl ? "" : " audio-only")}>
       {showVideoEl ? (
         <div ref={videoSlotRef} className="player-video-slot" />
-      ) : (
-        <div className="player-stage">Audio</div>
-      )}
+      ) : null}
       <div className="player-bar">
         <button
           type="button"
           className="play-fab"
           onClick={onTogglePlay}
           aria-label={playing ? "Pause" : "Play"}
+          title={(playing ? "Pause" : "Play") + " (Space)"}
+          aria-keyshortcuts="Space"
         >
           {playing ? <PauseIcon /> : <PlayIcon />}
         </button>
         <span>{formatTime(currentTime)}</span>
-        <div className="progress" onClick={handleProgressClick}>
+        <div
+          className="progress"
+          onClick={handleProgressClick}
+          title="Left and Right arrow keys skip 3 seconds"
+        >
           <div className="progress-fill" style={{ width: `${progressPct}%` }} />
           <div className="progress-knob" style={{ left: `${progressPct}%` }} />
           {aPct !== null && (

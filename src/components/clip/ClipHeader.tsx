@@ -36,10 +36,7 @@ export default function ClipHeader({
           <BackIcon />
         </Link>
         <div className="clip-meta-col">
-          <div className="clip-crumb">
-            <Link href="/">Library</Link>
-            {folderName ? <> · <span>{folderName}</span></> : null}
-          </div>
+          {folderName && <div className="clip-crumb">{folderName}</div>}
           <div className="clip-title-row">
             <span className="clip-title">{title}</span>
             <StatusControl status={status} onSet={onSetStatus} variant="static" />

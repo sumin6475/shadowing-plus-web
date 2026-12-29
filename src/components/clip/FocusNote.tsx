@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
+import Link from "next/link";
 import FocusList, { StarGlyph } from "@/components/focus/FocusList";
 import { useWeakPoints } from "@/lib/useWeakPoints";
 
@@ -38,19 +39,19 @@ export default function FocusNote() {
         onClick={() => setOpen((v) => !v)}
         aria-expanded={open}
         aria-haspopup="dialog"
-        title="Weak points you're focusing on"
+        title="Starred weak points"
       >
         <StarGlyph filled={count > 0} />
         <span className="focus-note-label">
-          {count > 0 ? (preview ?? `${count} starred`) : "Focus notes"}
+          {count > 0 ? (preview ?? "Weak points") : "Weak points"}
         </span>
         {count > 0 ? <span className="focus-note-count">{count}</span> : null}
       </button>
       {open && (
-        <div className="focus-note-panel" role="dialog" aria-label="Focus notes">
+        <div className="focus-note-panel" role="dialog" aria-label="Starred weak points">
           <div className="focus-note-head">
-            Starred while you shadow
-            <span>Star more on the Weak points page</span>
+            Starred weak points
+            <Link href="/focus">All weak points</Link>
           </div>
           {error ? <p className="focus-note-error">{error}</p> : null}
           {loading && starred.length === 0 ? (
@@ -60,7 +61,7 @@ export default function FocusNote() {
               items={starred}
               compact
               starOnAdd
-              emptyLabel="Star a weak point to pin it here."
+              emptyLabel="Star a weak point to show it here."
               onAdd={add}
               onUpdate={update}
               onDelete={remove}
