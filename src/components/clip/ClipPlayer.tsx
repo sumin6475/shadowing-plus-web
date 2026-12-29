@@ -2,7 +2,7 @@
 
 import type { RefObject, MouseEvent } from "react";
 import type { MediaType } from "@/lib/types";
-import { PauseIcon, PlayIcon } from "./Icons";
+import { FullscreenIcon, PauseIcon, PlayIcon, WideIcon } from "./Icons";
 
 interface Props {
   mediaType: MediaType;
@@ -16,6 +16,9 @@ interface Props {
   abB: number | null;
   onTogglePlay: () => void;
   onSeek: (time: number) => void;
+  wide: boolean;
+  onToggleWide: () => void;
+  onFullscreen: () => void;
 }
 
 function formatTime(s: number): string {
@@ -43,6 +46,9 @@ export default function ClipPlayer({
   abB,
   onTogglePlay,
   onSeek,
+  wide,
+  onToggleWide,
+  onFullscreen,
 }: Props) {
   const showVideoEl = mediaType === "video" && !!videoSrc;
   const progressPct = duration > 0 ? clamp01(currentTime / duration) * 100 : 0;
@@ -59,7 +65,12 @@ export default function ClipPlayer({
   return (
     <div className={"player" + (showVideoEl ? "" : " audio-only")}>
       {showVideoEl ? (
-        <div ref={videoSlotRef} className="player-video-slot" />
+        <div
+          ref={videoSlotRef}
+          className="player-video-slot"
+          onClick={onTogglePlay}
+          onDoubleClick={onFullscreen}
+        />
       ) : null}
       <div className="player-bar">
         <button
@@ -88,6 +99,31 @@ export default function ClipPlayer({
           )}
         </div>
         <span>{formatTime(duration)}</span>
+        {showVideoEl && (
+          <>
+            <button
+              type="button"
+              className={"player-bar-btn wide-only" + (wide ? " is-on" : "")}
+              onClick={onToggleWide}
+              aria-pressed={wide}
+              aria-label="Wide mode"
+              title="Wide mode (W)"
+              aria-keyshortcuts="W"
+            >
+              <WideIcon />
+            </button>
+            <button
+              type="button"
+              className="player-bar-btn"
+              onClick={onFullscreen}
+              aria-label="Full screen"
+              title="Full screen (F)"
+              aria-keyshortcuts="F"
+            >
+              <FullscreenIcon />
+            </button>
+          </>
+        )}
       </div>
     </div>
   );

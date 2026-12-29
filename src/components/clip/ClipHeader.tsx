@@ -4,7 +4,7 @@ import Link from "next/link";
 import type { PracticeStatus } from "@/lib/types";
 import StatusControl from "@/components/home/StatusControl";
 import FocusNote from "@/components/clip/FocusNote";
-import { BackIcon, EyeIcon, EyeOffIcon } from "./Icons";
+import { BackIcon, EyeIcon, EyeOffIcon, TranscriptIcon, WideIcon } from "./Icons";
 
 interface Props {
   title: string;
@@ -14,6 +14,12 @@ interface Props {
   onToggleVideo: () => void;
   showFocus: boolean;
   onToggleFocus: () => void;
+  /** Wide mode: large video, transcript as a side panel. */
+  wide: boolean;
+  canWide: boolean;
+  onToggleWide: () => void;
+  showTranscript: boolean;
+  onToggleTranscript: () => void;
   status: PracticeStatus;
   onSetStatus: (next: PracticeStatus) => void;
 }
@@ -26,6 +32,11 @@ export default function ClipHeader({
   onToggleVideo,
   showFocus,
   onToggleFocus,
+  wide,
+  canWide,
+  onToggleWide,
+  showTranscript,
+  onToggleTranscript,
   status,
   onSetStatus,
 }: Props) {
@@ -44,6 +55,30 @@ export default function ClipHeader({
           </div>
         </div>
         <div className="clip-actions">
+          {wide && (
+            <button
+              type="button"
+              className={"icon-btn wide-only" + (showTranscript ? " active" : "")}
+              onClick={onToggleTranscript}
+              aria-pressed={showTranscript}
+            >
+              <TranscriptIcon />
+              <span>Transcript</span>
+            </button>
+          )}
+          {canWide && (
+            <button
+              type="button"
+              className={"icon-btn wide-only" + (wide ? " active" : "")}
+              onClick={onToggleWide}
+              aria-pressed={wide}
+              title="Wide mode (W)"
+              aria-keyshortcuts="W"
+            >
+              <WideIcon />
+              <span>Wide</span>
+            </button>
+          )}
           {canHideVideo && (
             <button
               type="button"

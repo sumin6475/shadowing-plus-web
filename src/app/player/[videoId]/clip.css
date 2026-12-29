@@ -512,6 +512,25 @@
   transition: background .12s;
 }
 .clip-page .play-fab:hover { background: oklch(1 0 0); }
+.clip-page .player-bar-btn {
+  width: 32px; height: 32px;
+  border-radius: 8px;
+  color: oklch(0.96 0 0);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  transition: background .12s;
+}
+.clip-page .player-bar-btn svg { width: 16px; height: 16px; }
+.clip-page .player-bar-btn:hover { background: oklch(1 0 0 / 0.16); }
+.clip-page .player-bar-btn.is-on { background: oklch(1 0 0 / 0.22); }
+.clip-page .player-bar-btn + .player-bar-btn { margin-left: -8px; }
+.clip-page .player-video-slot { cursor: pointer; }
+/* The <video> is moved here from another place in the React tree, so React
+   handlers on this container never see taps on it. Taps pass through to
+   the slot instead. */
+.clip-page .player-video-slot video { pointer-events: none; }
 .clip-page .progress {
   flex: 1;
   height: 4px;
@@ -1087,9 +1106,47 @@
    needs to scroll. */
 @media (min-width: 981px) {
   .clip-page { height: 100dvh; }
+
+  /* Wide mode: the video takes the full width of the window on a black
+     band. The transcript is a side panel that opens from the header. */
+  .clip-page .clip-body.wide {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 0;
+    max-width: none;
+    padding: 0;
+  }
+  .clip-page .clip-body.wide.with-transcript {
+    grid-template-columns: minmax(0, 1fr) minmax(360px, 420px);
+  }
+  .clip-page .clip-body.wide:not(.with-transcript) .transcript { display: none; }
+  .clip-page .clip-body.wide .transcript {
+    border: 0;
+    border-left: 1px solid var(--hairline-soft);
+    border-radius: 0;
+  }
+  .clip-page .clip-body.wide .player-col {
+    grid-template-rows: minmax(0, 1fr) auto auto;
+    gap: 20px;
+    padding-bottom: 22px;
+  }
+  .clip-page .clip-body.wide .player-col.no-focus {
+    grid-template-rows: minmax(0, 1fr) auto;
+  }
+  .clip-page .clip-body.wide .player {
+    aspect-ratio: auto;
+    border-radius: 0;
+    background: oklch(0.10 0.003 60);
+  }
+  .clip-page .clip-body.wide .focus,
+  .clip-page .clip-body.wide .controls-cluster {
+    padding-left: 28px;
+    padding-right: 28px;
+  }
 }
 
 @media (max-width: 980px) {
+  /* Wide mode needs the two-column layout; it is off on narrow windows. */
+  .clip-page .wide-only { display: none; }
   .clip-page .clip-body {
     grid-template-columns: 1fr;
     padding: 18px;

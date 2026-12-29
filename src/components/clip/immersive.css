@@ -1,0 +1,248 @@
+/* Full-screen player. One fixed layer above both the desktop and the phone
+   shell: the video fills the screen, the subtitle and controls sit on it.
+   --imm-* are the safe-area insets as this view sees them, so the controls
+   stay clear of the camera cutout and the home indicator in every mode. */
+.imm {
+  --imm-t: var(--safe-top, env(safe-area-inset-top, 0px));
+  --imm-b: var(--safe-bottom, env(safe-area-inset-bottom, 0px));
+  --imm-l: var(--safe-left, env(safe-area-inset-left, 0px));
+  --imm-r: var(--safe-right, env(safe-area-inset-right, 0px));
+
+  position: fixed;
+  inset: 0;
+  z-index: 3000;
+  background: oklch(0 0 0);
+  color: oklch(1 0 0);
+  font-family: var(--font-pretendard, ui-sans-serif, system-ui, -apple-system, sans-serif);
+  letter-spacing: -0.005em;
+  -webkit-font-smoothing: antialiased;
+  -webkit-user-select: none;
+  user-select: none;
+  touch-action: none;
+}
+.imm[hidden] { display: none; }
+
+/* The screen is upright but the clip is wide: turn the view clockwise, so
+   its left edge is the top of the phone. */
+.imm.imm-rotated {
+  --imm-t: var(--safe-right, env(safe-area-inset-right, 0px));
+  --imm-b: var(--safe-left, env(safe-area-inset-left, 0px));
+  --imm-l: var(--safe-top, env(safe-area-inset-top, 0px));
+  --imm-r: var(--safe-bottom, env(safe-area-inset-bottom, 0px));
+
+  inset: auto;
+  top: 0;
+  left: 100%;
+  width: 100dvh;
+  height: 100vw;
+  transform-origin: top left;
+  transform: rotate(90deg);
+}
+
+.imm-stage {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+}
+.imm-video-slot,
+.imm-video-slot video {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  background: oklch(0 0 0);
+}
+.imm.is-fill .imm-video-slot video { object-fit: cover; }
+/* The <video> is moved here from another place in the React tree, so React
+   handlers on this container never see taps on it. Taps pass through to
+   the slot instead. */
+.imm-video-slot video { pointer-events: none; }
+
+/* :where() keeps this reset weaker than the button classes below. */
+:where(.imm) button {
+  font: inherit;
+  color: inherit;
+  border: 0;
+  background: none;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+}
+.imm button:disabled { opacity: 0.5; cursor: default; }
+
+/* Everything except the subtitle hides while the clip plays. */
+.imm-dim,
+.imm-top,
+.imm-center,
+.imm-row,
+.imm-ctl {
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.18s;
+}
+.imm.controls-on .imm-dim { opacity: 1; }
+.imm.controls-on .imm-top,
+.imm.controls-on .imm-row,
+.imm.controls-on .imm-ctl,
+.imm.controls-on .imm-center {
+  opacity: 1;
+}
+.imm.controls-on .imm-top,
+.imm.controls-on .imm-row,
+.imm.controls-on .imm-ctl,
+.imm.controls-on .imm-center > * {
+  pointer-events: auto;
+}
+
+.imm-dim {
+  position: absolute;
+  inset: 0;
+  background: oklch(0 0 0 / 0.36);
+}
+
+.imm-top {
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: calc(var(--imm-t) + 8px) calc(var(--imm-r) + 12px) 0 calc(var(--imm-l) + 12px);
+}
+.imm-title {
+  flex: 1;
+  min-width: 0;
+  font-size: 15px;
+  font-weight: 600;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.imm-center {
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 50%;
+  transform: translateY(-60%);
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  gap: 44px;
+}
+
+.imm-bottom {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 0 calc(var(--imm-r) + 14px) calc(var(--imm-b) + 12px) calc(var(--imm-l) + 14px);
+  pointer-events: none;
+}
+.imm-sub {
+  pointer-events: auto;
+  text-align: center;
+  padding: 0 8px;
+}
+.imm-sub-en {
+  margin: 0;
+  font-size: 23px;
+  font-weight: 600;
+  line-height: 1.26;
+  letter-spacing: -0.012em;
+  text-wrap: balance;
+  text-shadow: 0 1px 3px oklch(0 0 0 / 0.75);
+}
+.imm-landscape .imm-sub-en { font-size: clamp(22px, 2.4vw, 38px); }
+.imm-sub-en .imm-word-played,
+.imm-sub-en .imm-word-unplayed { cursor: pointer; }
+.imm-sub-en .imm-word-unplayed { color: oklch(1 0 0 / 0.6); }
+.imm-sub-ko {
+  margin: 6px 0 0;
+  font-size: 15px;
+  line-height: 1.4;
+  color: oklch(1 0 0 / 0.92);
+  text-wrap: balance;
+  text-shadow: 0 1px 3px oklch(0 0 0 / 0.75);
+}
+.imm-landscape .imm-sub-ko { font-size: clamp(15px, 1.3vw, 22px); }
+
+.imm-row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+.imm-ctl {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding-top: 2px;
+}
+.imm-time {
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: 0;
+}
+
+.imm-btn {
+  width: 44px;
+  height: 44px;
+  flex-shrink: 0;
+  border-radius: 50%;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+.imm-btn svg { width: 22px; height: 22px; }
+.imm-btn.lg { width: 52px; height: 52px; }
+.imm-btn.lg svg { width: 28px; height: 28px; }
+.imm-btn.is-on { background: oklch(1 0 0); color: oklch(0.15 0 0); }
+.imm-play {
+  width: 76px;
+  height: 76px;
+  flex-shrink: 0;
+  border-radius: 50%;
+  background: oklch(1 0 0 / 0.2);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+.imm-play svg { width: 34px; height: 34px; }
+.imm-upright .imm-play { width: 68px; height: 68px; }
+.imm-upright .imm-play svg { width: 30px; height: 30px; }
+.imm-pill {
+  height: 34px;
+  padding: 0 13px;
+  flex-shrink: 0;
+  border-radius: 999px;
+  background: oklch(1 0 0 / 0.16);
+  font-size: 13px;
+  font-weight: 500;
+  white-space: nowrap;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+.imm-pill svg { width: 14px; height: 14px; }
+.imm-pill.is-on { background: oklch(1 0 0); color: oklch(0.15 0 0); }
+.imm-pill.is-recording { background: oklch(0.58 0.18 25); }
+.imm-rec-dot { color: oklch(0.65 0.2 25); }
+
+@media (hover: hover) {
+  .imm-btn:not(.is-on):hover,
+  .imm-pill:not(.is-on):not(.is-recording):hover { background: oklch(1 0 0 / 0.26); }
+  .imm-play:hover { background: oklch(1 0 0 / 0.3); }
+}
+
+.imm :focus-visible {
+  outline: 2px solid oklch(1 0 0);
+  outline-offset: 2px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .imm-dim, .imm-top, .imm-center, .imm-row, .imm-ctl { transition: none; }
+}

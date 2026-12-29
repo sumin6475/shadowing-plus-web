@@ -786,6 +786,126 @@ html { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
 }
 /* Audio clips have no picture, so the player is only the transport bar. */
 .m-player.audio-only { aspect-ratio: auto; }
+
+/* Video clips: the player is a black block at the top of the screen, edge to
+   edge, with no title bar above it. It includes the top safe area, so the
+   black joins the camera cutout. The player follows the shape of the clip;
+   a tall clip is capped so the transcript keeps its room. */
+.m-app.has-video { padding-top: 0; }
+.m-stage {
+  flex-shrink: 0;
+  padding-top: var(--m-top-safe);
+  background: oklch(0 0 0);
+}
+.m-stage .m-player {
+  max-height: 50dvh;
+  border-radius: 0;
+  background: oklch(0 0 0);
+  color: oklch(1 0 0);
+  -webkit-user-select: none;
+  user-select: none;
+  touch-action: manipulation;
+}
+.m-stage .m-player-video-slot,
+.m-stage .m-player-video-slot video { background: oklch(0 0 0); }
+/* The <video> is moved here from another place in the React tree, so React
+   handlers on this container never see taps on it. Taps pass through to
+   the slot instead. */
+.m-player-video-slot video { pointer-events: none; }
+
+.m-player-dim,
+.m-player-top,
+.m-player-play,
+.m-player-seek {
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity .18s;
+}
+.m-player.controls-on .m-player-dim,
+.m-player.controls-on .m-player-top,
+.m-player.controls-on .m-player-play,
+.m-player.controls-on .m-player-seek { opacity: 1; }
+.m-player.controls-on .m-player-top,
+.m-player.controls-on .m-player-play,
+.m-player.controls-on .m-player-seek { pointer-events: auto; }
+
+.m-player-dim {
+  position: absolute;
+  inset: 0;
+  background: oklch(0 0 0 / 0.38);
+}
+.m-player-top {
+  position: absolute;
+  top: 0; left: 0; right: 0;
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  padding: 4px 6px 0;
+}
+.m-player-title {
+  flex: 1;
+  min-width: 0;
+  font-size: 14px;
+  font-weight: 600;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.m-vbtn {
+  width: 44px; height: 44px;
+  flex-shrink: 0;
+  border: 0;
+  border-radius: 50%;
+  background: none;
+  color: inherit;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+}
+.m-vbtn svg { width: 20px; height: 20px; }
+.m-vbtn:active { background: oklch(1 0 0 / 0.18); }
+.m-player-play {
+  position: absolute;
+  top: 50%; left: 50%;
+  width: 60px; height: 60px;
+  margin: -30px 0 0 -30px;
+  border: 0;
+  border-radius: 50%;
+  background: oklch(1 0 0 / 0.22);
+  color: inherit;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+}
+.m-player-play svg { width: 26px; height: 26px; }
+.m-player-seek {
+  position: absolute;
+  left: 0; right: 0; bottom: 0;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 0 14px 6px;
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: 0;
+}
+/* While the controls are hidden, a thin line still shows the position. */
+.m-player-line {
+  position: absolute;
+  left: 0; right: 0; bottom: 0;
+  height: 2px;
+  background: oklch(1 0 0 / 0.2);
+  transition: opacity .18s;
+}
+.m-player-line > div { height: 100%; background: oklch(1 0 0 / 0.9); }
+.m-player.controls-on .m-player-line { opacity: 0; }
+@media (prefers-reduced-motion: reduce) {
+  .m-player-dim, .m-player-top, .m-player-play, .m-player-seek, .m-player-line { transition: none; }
+}
 .m-player.audio-only .m-player-bar { position: static; background: none; padding: 12px; }
 .m-player-video-slot,
 .m-player-video-slot video {

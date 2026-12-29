@@ -9,12 +9,13 @@ import {
   use,
 } from "react";
 import Link from "next/link";
-import { useSearchParams } from "next/navigation";
+import { useRouter, useSearchParams } from "next/navigation";
 import { supabase } from "@/lib/supabase";
 import type { LoopMode, PracticeStatus, Video, Segment } from "@/lib/types";
 import AudioPlayer, { type AudioPlayerHandle } from "@/components/AudioPlayer";
 import ClipHeader from "@/components/clip/ClipHeader";
 import ClipPlayer from "@/components/clip/ClipPlayer";
+import ImmersivePlayer, { type ImmersiveMode } from "@/components/clip/ImmersivePlayer";
 import FocusLine from "@/components/clip/FocusLine";
 import ClipControls from "@/components/clip/ClipControls";
 import Transcript from "@/components/clip/Transcript";
@@ -24,6 +25,7 @@ import PhraseSaver from "@/components/clip/PhraseSaver";
 import MobileClip from "@/components/mobile/MobileClip";
 import { LoopIcon } from "@/components/mobile/Icons";
 import { useIsMobile } from "@/lib/use-is-mobile";
+import { useMediaQuery } from "@/lib/use-media-query";
 import { useMicRecorder } from "@/lib/useMicRecorder";
 import { usePracticeRecordings } from "@/lib/usePracticeRecordings";
 import { translationNeedsRetry } from "@/lib/pipeline/translate-map";
@@ -47,6 +49,20 @@ type PlayerPersisted = {
   loop?: LoopMode | boolean;
 };
 const PLAYER_STORAGE_KEY = (id: string) => `sp:player:${id}`;
+// Desktop preference: wide mode (large video, transcript as a side panel).
+const WIDE_KEY = "sp:clip:wide";
+// A phone held on its side. Its width is above the 768px mobile breakpoint,
+// so it needs its own query.
+const PHONE_SIDEWAYS = "(orientation: landscape) and (max-height: 500px) and (pointer: coarse)";
+
+type FullscreenDoc = Document & {
+  webkitFullscreenElement?: Element | null;
+  webkitExitFullscreen?: () => void;
+};
+type FullscreenEl = HTMLElement & { webkitRequestFullscreen?: () => void };
+type LockableOrientation = ScreenOrientation & {
+  lock?: (orientation: "landscape" | "portrait") => Promise<void>;
+};
 
 function loadPersisted(id: string): PlayerPersisted | null {
   if (typeof window === "undefined") return null;
@@ -107,12 +123,30 @@ export default function PlayerPage({
   const [playing, setPlaying] = useState(false);
   const [speedIdx, setSpeedIdx] = useState(DEFAULT_SPEED_IDX);
   const [retranslating, setRetranslating] = useState(false);
+  // Full screen: asked for with the button or the F key. A phone held on its
+  // side shows the same view without being asked.
+  const [fullscreen, setFullscreen] = useState(false);
+  // Width / height of the video picture, known once its metadata has loaded.
+  const [videoAspect, setVideoAspect] = useState<number | null>(null);
+  const [wide, setWide] = useState(() => {
+    if (typeof window === "undefined") return false;
+    try {
+      return localStorage.getItem(WIDE_KEY) === "1";
+    } catch {
+      return false;
+    }
+  });
+  const [wideTranscript, setWideTranscript] = useState(false);
+  const router = useRouter();
 
   const playerRef = useRef<AudioPlayerHandle>(null);
   const videoRef = useRef<HTMLVideoElement>(null);
   const desktopVideoSlotRef = useRef<HTMLDivElement>(null);
   const mobileVideoSlotRef = useRef<HTMLDivElement>(null);
+  const immersiveVideoSlotRef = useRef<HTMLDivElement>(null);
   const isMobile = useIsMobile();
+  const phoneSideways = useMediaQuery(PHONE_SIDEWAYS);
+  const screenLandscape = useMediaQuery("(orientation: landscape)");
   const currentIndexRef = useRef(0);
   const segmentsRef = useRef<Segment[]>([]);
   const abRepeatRef = useRef<AbRepeat | null>(null);
@@ -695,6 +729,95 @@ export default function PlayerPage({
     await startRecording();
   }, [isRecording, startRecording, stopRecording, stopTakePlayback, uploadRecording]);
 
+  const hasVideoFrame =
+    !!video && video.media_type === "video" && !!video.video_url && !hideVideo;
+  const immersive = hasVideoFrame && (fullscreen || phoneSideways);
+
+  const enterFullscreen = useCallback(() => {
+    setFullscreen(true);
+    // The browser's own full screen hides its bars where it is supported
+    // (desktop, Android, iPad). iPhone has no such API for a page, so there
+    // the full-screen layer alone covers the page.
+    const root = document.documentElement as FullscreenEl;
+    const doc = document as FullscreenDoc;
+    if (doc.fullscreenElement || doc.webkitFullscreenElement) return;
+    try {
+      if (root.requestFullscreen) {
+        root
+          .requestFullscreen()
+          .then(() => {
+            // Android can turn the screen for a wide clip. Where this is
+            // refused, the layer turns itself instead.
+            const v = videoRef.current;
+            if (v && v.videoWidth > v.videoHeight) {
+              (screen.orientation as LockableOrientation).lock?.("landscape").catch(() => {});
+            }
+          })
+          .catch(() => {});
+      } else {
+        root.webkitRequestFullscreen?.();
+      }
+    } catch {
+      /* not allowed here — the layer still covers the page */
+    }
+  }, []);
+
+  const exitFullscreen = useCallback(() => {
+    setFullscreen(false);
+    const doc = document as FullscreenDoc;
+    try {
+      screen.orientation?.unlock?.();
+      if (doc.fullscreenElement) doc.exitFullscreen().catch(() => {});
+      else if (doc.webkitFullscreenElement) doc.webkitExitFullscreen?.();
+    } catch {
+      /* ignore */
+    }
+  }, []);
+
+  const toggleFullscreen = useCallback(() => {
+    if (fullscreen) exitFullscreen();
+    else if (hasVideoFrame) enterFullscreen();
+  }, [fullscreen, hasVideoFrame, enterFullscreen, exitFullscreen]);
+
+  // Leaving the browser's full screen (Esc, system gesture) closes ours too.
+  useEffect(() => {
+    const onChange = () => {
+      const doc = document as FullscreenDoc;
+      if (!doc.fullscreenElement && !doc.webkitFullscreenElement) setFullscreen(false);
+    };
+    document.addEventListener("fullscreenchange", onChange);
+    document.addEventListener("webkitfullscreenchange", onChange);
+    return () => {
+      document.removeEventListener("fullscreenchange", onChange);
+      document.removeEventListener("webkitfullscreenchange", onChange);
+    };
+  }, []);
+
+  // The browser bar above the phone player turns black, so the black video
+  // block reaches the top of the screen. Restored when leaving the clip.
+  useEffect(() => {
+    if (!(hasVideoFrame && (isMobile || immersive))) return;
+    const meta = document.querySelector<HTMLMetaElement>('meta[name="theme-color"]');
+    if (!meta) return;
+    const before = meta.content;
+    meta.content = "#000000";
+    return () => {
+      meta.content = before;
+    };
+  }, [hasVideoFrame, isMobile, immersive]);
+
+  const toggleWide = useCallback(() => {
+    setWide((v) => {
+      const next = !v;
+      try {
+        localStorage.setItem(WIDE_KEY, next ? "1" : "0");
+      } catch {
+        /* ignore */
+      }
+      return next;
+    });
+  }, []);
+
   // Keyboard shortcuts
   useEffect(() => {
     function handleKey(e: KeyboardEvent) {
@@ -742,6 +865,20 @@ export default function PlayerPage({
           e.preventDefault();
           setShowTranslation((v) => !v);
           break;
+        case "KeyF":
+          e.preventDefault();
+          toggleFullscreen();
+          break;
+        case "KeyW":
+          e.preventDefault();
+          toggleWide();
+          break;
+        case "Escape":
+          if (fullscreen) {
+            e.preventDefault();
+            exitFullscreen();
+          }
+          break;
         case "Space":
           e.preventDefault();
           togglePlay();
@@ -765,7 +902,18 @@ export default function PlayerPage({
 
     window.addEventListener("keydown", handleKey);
     return () => window.removeEventListener("keydown", handleKey);
-  }, [goToPrev, goToNext, repeatCurrent, toggleAbRepeat, toggleLoop, togglePlay]);
+  }, [
+    goToPrev,
+    goToNext,
+    repeatCurrent,
+    toggleAbRepeat,
+    toggleLoop,
+    togglePlay,
+    toggleFullscreen,
+    toggleWide,
+    exitFullscreen,
+    fullscreen,
+  ]);
 
   // Media Session: lock-screen / notification transport controls + metadata.
   // This is what keeps uploaded audio/video playing in the background on mobile
@@ -844,13 +992,18 @@ export default function PlayerPage({
   useLayoutEffect(() => {
     const v = videoRef.current;
     if (!v) return;
-    const target = isMobile
-      ? mobileVideoSlotRef.current
-      : desktopVideoSlotRef.current;
+    const target = immersive
+      ? immersiveVideoSlotRef.current
+      : isMobile
+        ? mobileVideoSlotRef.current
+        : desktopVideoSlotRef.current;
     if (target && v.parentElement !== target) {
+      // Moving a playing <video> pauses it in some browsers; start it again.
+      const wasPlaying = !v.paused;
       target.appendChild(v);
+      if (wasPlaying && v.paused) v.play().catch(() => {});
     }
-  }, [isMobile, loading, video]);
+  }, [isMobile, immersive, loading, video, hideVideo]);
 
   // Soft re-fetch: bump loadAttempt (a dep of the fetch effect) instead of a
   // full page reload, so retrying keeps SPA state. Shared by both shells.
@@ -942,6 +1095,12 @@ export default function PlayerPage({
   const currentSegment = segments[currentIndex] ?? null;
   const isVideo = video.media_type === "video" && !!video.video_url;
   const showVideoFrame = isVideo && !hideVideo;
+  // Wide clip on an upright screen: the full-screen view turns itself.
+  const immersiveMode: ImmersiveMode = screenLandscape
+    ? "landscape"
+    : (videoAspect ?? 16 / 9) > 1
+      ? "rotated"
+      : "upright";
   const practiceStatus: PracticeStatus = video.practice_status || "none";
   const targetLang = video.target_lang?.trim() || "Korean";
 
@@ -970,11 +1129,23 @@ export default function PlayerPage({
           onToggleVideo={() => setHideVideo((v) => !v)}
           showFocus={!hideFocus}
           onToggleFocus={() => setHideFocus((v) => !v)}
+          wide={wide && showVideoFrame}
+          canWide={showVideoFrame}
+          onToggleWide={toggleWide}
+          showTranscript={wideTranscript}
+          onToggleTranscript={() => setWideTranscript((v) => !v)}
           status={practiceStatus}
           onSetStatus={setPracticeStatus}
         />
 
-        <div className={"clip-body" + (showVideoFrame ? "" : " hide-video")}>
+        <div
+          className={
+            "clip-body" +
+            (showVideoFrame ? "" : " hide-video") +
+            (wide && showVideoFrame ? " wide" : "") +
+            (wide && showVideoFrame && wideTranscript ? " with-transcript" : "")
+          }
+        >
           <div className={"player-col" + (hideFocus ? " no-focus" : "")}>
             <ClipPlayer
               mediaType={video.media_type}
@@ -987,6 +1158,9 @@ export default function PlayerPage({
               abB={abRepeat?.b ?? null}
               onTogglePlay={togglePlay}
               onSeek={seekToTime}
+              wide={wide}
+              onToggleWide={toggleWide}
+              onFullscreen={enterFullscreen}
             />
             {!hideFocus && (
               <FocusLine
@@ -1070,6 +1244,8 @@ export default function PlayerPage({
         speed={SPEEDS[speedIdx]}
         onNextSpeed={() => setSpeedIdx((i) => (i + 1) % SPEEDS.length)}
         videoSlotRef={mobileVideoSlotRef}
+        videoAspect={videoAspect}
+        onFullscreen={enterFullscreen}
         bookmarkedIds={
           new Set(
             segments
@@ -1106,6 +1282,32 @@ export default function PlayerPage({
         retranslating={retranslating}
       />
 
+      <ImmersivePlayer
+        active={immersive}
+        mode={immersiveMode}
+        exitKind={fullscreen ? "exit" : "back"}
+        onExit={fullscreen ? exitFullscreen : () => router.push("/")}
+        title={video.title}
+        videoSlotRef={immersiveVideoSlotRef}
+        segment={currentSegment}
+        showTranslation={showTranslation}
+        playing={playing}
+        currentTime={currentTime}
+        duration={video.duration ?? 0}
+        speed={SPEEDS[speedIdx]}
+        onTogglePlay={togglePlay}
+        onPrev={goToPrev}
+        onNext={goToNext}
+        onReplay={repeatCurrent}
+        onSeek={seekToTime}
+        onNextSpeed={() => setSpeedIdx((i) => (i + 1) % SPEEDS.length)}
+        onToggleTranslation={() => setShowTranslation((v) => !v)}
+        isRecording={isRecording}
+        recordElapsedMs={recorder.elapsedMs}
+        recordBusy={recorder.busy || recordings.saving}
+        onToggleRecord={handleToggleRecord}
+      />
+
       <TranscriptPrint
         title={video.title}
         targetLang={targetLang}
@@ -1127,6 +1329,10 @@ export default function PlayerPage({
             className="player-video"
             preload="metadata"
             playsInline
+            onLoadedMetadata={(e) => {
+              const { videoWidth, videoHeight } = e.currentTarget;
+              if (videoWidth > 0 && videoHeight > 0) setVideoAspect(videoWidth / videoHeight);
+            }}
           />
         </div>
       )}

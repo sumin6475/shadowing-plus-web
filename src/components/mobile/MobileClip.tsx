@@ -19,7 +19,9 @@ import {
   Skip3BackIcon,
   Skip3ForwardIcon,
 } from "./Icons";
-import { RecDotIcon, StopRecIcon } from "@/components/clip/Icons";
+import { FullscreenIcon, RecDotIcon, StopRecIcon } from "@/components/clip/Icons";
+import SeekBar from "@/components/clip/SeekBar";
+import { useAutoHideControls, useStageTap } from "@/components/clip/video-controls";
 import RecordingsPanel from "@/components/clip/RecordingsPanel";
 import TranscriptMenu from "@/components/clip/TranscriptMenu";
 import { useLineTap } from "@/components/clip/text-selection";
@@ -41,6 +43,9 @@ interface Props {
   /** Switch to the next playback speed; wraps back to the slowest. */
   onNextSpeed: () => void;
   videoSlotRef: RefObject<HTMLDivElement | null>;
+  /** Width / height of the video picture; null until it is known. */
+  videoAspect: number | null;
+  onFullscreen: () => void;
   bookmarkedIds: Set<string>;
   onTogglePlay: () => void;
   onPrev: () => void;
@@ -104,6 +109,8 @@ export default function MobileClip({
   speed,
   onNextSpeed,
   videoSlotRef,
+  videoAspect,
+  onFullscreen,
   bookmarkedIds,
   onTogglePlay,
   onPrev,
@@ -139,6 +146,9 @@ export default function MobileClip({
   const isVideo = video.media_type === "video" && !!video.video_url;
   const segment = segments[currentIndex] ?? null;
   const focusKo = visibleTranslation(segment?.translation);
+  // On-video controls: shown on tap, hidden again while the clip plays.
+  const controls = useAutoHideControls(playing);
+  const stageTap = useStageTap({ onToggle: controls.toggle, onPrev, onNext });
 
   // Focus card visibility. Seed lazily from localStorage (SSR-safe: window is
   // undefined on the server, so it defaults to visible and hydrates from the
@@ -221,51 +231,108 @@ export default function MobileClip({
   };
 
   return (
-    <div className="m-app">
-      {/* TOP BAR */}
-      <div className="m-bar clip-bar">
-        <button
-          type="button"
-          className="m-icon-btn bordered"
-          aria-label="Back"
-          onClick={() => router.push("/")}
-        >
-          <BackIcon />
-        </button>
-        <div className="m-bar-clip-title">{video.title}</div>
-      </div>
-
-      {/* CONTENT — clip-mode keeps player+focus pinned, only transcript scrolls */}
-      <div className="m-content m-content-clip">
-        {/* Player */}
-        <div className={"m-player" + (isVideo ? "" : " audio-only")}>
-          {isVideo ? (
+    <div className={"m-app" + (isVideo ? " has-video" : "")}>
+      {isVideo ? (
+        /* VIDEO — edge to edge, black up to the top of the screen. Tap it to
+           show Back, full screen and the seek bar. */
+        <div className="m-stage">
+          <div
+            className={"m-player" + (controls.visible ? " controls-on" : "")}
+            style={{ aspectRatio: videoAspect ?? 16 / 9 }}
+            onClick={stageTap}
+          >
             <div ref={videoSlotRef} className="m-player-video-slot" />
-          ) : null}
-          <div className="m-player-bar">
+            <div className="m-player-dim" />
+            <div className="m-player-top" onClick={(e) => e.stopPropagation()}>
+              <button
+                type="button"
+                className="m-vbtn"
+                aria-label="Back"
+                onClick={() => router.push("/")}
+              >
+                <BackIcon />
+              </button>
+              <div className="m-player-title">{video.title}</div>
+              <button
+                type="button"
+                className="m-vbtn"
+                aria-label="Full screen"
+                onClick={onFullscreen}
+              >
+                <FullscreenIcon />
+              </button>
+            </div>
             <button
               type="button"
-              className="m-play-fab"
-              onClick={onTogglePlay}
+              className="m-player-play"
               aria-label={playing ? "Pause" : "Play"}
+              onClick={(e) => {
+                e.stopPropagation();
+                onTogglePlay();
+                controls.poke();
+              }}
             >
               {playing ? <PauseIcon /> : <PlayIcon />}
             </button>
-            <span>{formatTime(currentTime)}</span>
-            <div
-              className="m-progress"
-              onClick={handleProgressClick}
-              role="slider"
-              aria-label="Seek"
-              aria-valuemin={0}
-              aria-valuemax={duration}
-              aria-valuenow={currentTime}
-            >
-              <div className="m-progress-fill" style={{ width: `${progressPct}%` }} />
+            <div className="m-player-seek" onClick={(e) => e.stopPropagation()}>
+              <span>{formatTime(currentTime)}</span>
+              <SeekBar
+                currentTime={currentTime}
+                duration={duration}
+                onSeek={onSeek}
+                onInteract={controls.poke}
+              />
+              <span>{formatTime(duration)}</span>
             </div>
-            <span>{formatTime(duration)}</span>
+            <div className="m-player-line" aria-hidden>
+              <div style={{ width: `${progressPct}%` }} />
+            </div>
           </div>
         </div>
+      ) : (
+        <div className="m-bar clip-bar">
+          <button
+            type="button"
+            className="m-icon-btn bordered"
+            aria-label="Back"
+            onClick={() => router.push("/")}
+          >
+            <BackIcon />
+          </button>
+          <div className="m-bar-clip-title">{video.title}</div>
+        </div>
+      )}
+
+      {/* CONTENT — clip-mode keeps player+focus pinned, only transcript scrolls */}
+      <div className="m-content m-content-clip">
+        {/* Audio clips have no picture, so the player is only the transport bar. */}
+        {!isVideo && (
+          <div className="m-player audio-only">
+            <div className="m-player-bar">
+              <button
+                type="button"
+                className="m-play-fab"
+                onClick={onTogglePlay}
+                aria-label={playing ? "Pause" : "Play"}
+              >
+                {playing ? <PauseIcon /> : <PlayIcon />}
+              </button>
+              <span>{formatTime(currentTime)}</span>
+              <div
+                className="m-progress"
+                onClick={handleProgressClick}
+                role="slider"
+                aria-label="Seek"
+                aria-valuemin={0}
+                aria-valuemax={duration}
+                aria-valuenow={currentTime}
+              >
+                <div className="m-progress-fill" style={{ width: `${progressPct}%` }} />
+              </div>
+              <span>{formatTime(duration)}</span>
+            </div>
+          </div>
+        )}
 
         {/* Focus card */}
         {showFocus && segment && (

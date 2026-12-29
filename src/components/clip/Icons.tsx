@@ -125,3 +125,71 @@ export function StopRecIcon(props: SVGProps<SVGSVGElement>) {
     </svg>
   );
 }
+
+export function FullscreenIcon(props: SVGProps<SVGSVGElement>) {
+  return (
+    <svg width="14" height="14" viewBox="0 0 16 16" {...stroke} {...props}>
+      <path d="M2.5 6V2.5H6M13.5 6V2.5H10M2.5 10v3.5H6M13.5 10v3.5H10" />
+    </svg>
+  );
+}
+
+export function ExitFullscreenIcon(props: SVGProps<SVGSVGElement>) {
+  return (
+    <svg width="14" height="14" viewBox="0 0 16 16" {...stroke} {...props}>
+      <path d="M6 2.5V6H2.5M10 2.5V6h3.5M6 13.5V10H2.5M10 13.5V10h3.5" />
+    </svg>
+  );
+}
+
+/** Zoom the video so it fills the screen. */
+export function FillIcon(props: SVGProps<SVGSVGElement>) {
+  return (
+    <svg width="14" height="14" viewBox="0 0 16 16" {...stroke} {...props}>
+      <rect x="1.5" y="4" width="13" height="8" rx="1.5" />
+      <path d="M5.5 6.5L4 8l1.5 1.5M10.5 6.5L12 8l-1.5 1.5" />
+    </svg>
+  );
+}
+
+export function WideIcon(props: SVGProps<SVGSVGElement>) {
+  return (
+    <svg width="14" height="14" viewBox="0 0 16 16" {...stroke} {...props}>
+      <rect x="1.5" y="4" width="13" height="8" rx="1.2" />
+    </svg>
+  );
+}
+
+export function ChevronDownIcon(props: SVGProps<SVGSVGElement>) {
+  return (
+    <svg width="14" height="14" viewBox="0 0 16 16" {...stroke} {...props}>
+      <path d="M4 6l4 4 4-4" />
+    </svg>
+  );
+}
+
+export function TranscriptIcon(props: SVGProps<SVGSVGElement>) {
+  return (
+    <svg width="14" height="14" viewBox="0 0 16 16" {...stroke} {...props}>
+      <path d="M2.5 4h11M2.5 8h11M2.5 12h7" />
+    </svg>
+  );
+}
+
+export function LinePrevIcon(props: SVGProps<SVGSVGElement>) {
+  return (
+    <svg width="14" height="14" viewBox="0 0 16 16" {...stroke} {...props}>
+      <path d="M4 3.5v9" />
+      <path d="M12.5 4v8L6 8z" fill="currentColor" stroke="none" />
+    </svg>
+  );
+}
+
+export function LineNextIcon(props: SVGProps<SVGSVGElement>) {
+  return (
+    <svg width="14" height="14" viewBox="0 0 16 16" {...stroke} {...props}>
+      <path d="M12 3.5v9" />
+      <path d="M3.5 4v8L10 8z" fill="currentColor" stroke="none" />
+    </svg>
+  );
+}
